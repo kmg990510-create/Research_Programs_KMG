@@ -154,7 +154,7 @@ raman:
     prefit:
       enabled: true              # false 이면 SNR 검사를 하지 않음
       min_points: 8              # 스펙트럼 점이 이보다 적으면 검사 생략
-      peak_window_half_width: 2.5  # 피크 높이를 찾는 범위: 초기 위치 +- 이 값
+      peak_window_half_width: 5.0  # 피크 높이를 찾는 범위: 초기 위치 +- 이 값 (cm-1)
       local_baseline_percentile: 20.0  # 피크 높이 = 그 범위 최대값 - 범위 안 하위 이 퍼센트 값
       noise_windows:             # 노이즈를 재는 구간 (피크가 없는 곳)
         left: [350.0, 360.0]

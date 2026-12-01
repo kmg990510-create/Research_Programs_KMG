@@ -280,6 +280,7 @@ This document describes the current workspace architecture after TASK-006~008 mi
 
 - E2g SNR below `prefit.e2g_snr_hard_min` (now 2.0, was 3.0) no longer invalidates the spectrum: it is fitted normally and flagged `attention` with reason `prefit_e2g_snr_below_hard` (soft band keeps `prefit_e2g_snr_below_soft`).
 - A1g SNR below `a1g_snr_hard_min` still routes to the `prefit_gate_invalid` fallback.
+- The default `raman.fit.prefit.peak_window_half_width` is 5.0 cm⁻¹ around each configured peak center. This wider screening window lets the local percentile sample farther from the top of broad peaks. The SNR thresholds and model fitting windows use their own settings.
 
 ## Strict Config Access (2026-10-30)
 
