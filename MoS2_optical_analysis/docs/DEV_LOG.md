@@ -1655,3 +1655,18 @@ Older entries mention paths that no longer exist (`legacy/`, `mos2_spectra_pipel
 ## Repository hygiene: research/ made local-only
 
 - Moved topic-specific exploration code, outputs, logs, and slides into unified git-ignored `research/<topic>/` workspaces matching root `.gitignore`, `.dockerignore`, `RESEARCH_GUIDE.md`, and `scripts/check_repo_hygiene.py`.
+
+## Spectral PCA / target analysis core (2026-12-04, in progress)
+
+- Scope: one shared package for PCA and target (band, template, matched filter) analysis of any set of Raman or PL spectra on one axis. Maps are optional; spatial steps (despike, smoothing, row reference, blocks, nulls) refuse a non-map set by name. Study choices (range, exclusions, band windows, templates, covariates, pairs, regions) are per-run inputs (`AnalysisSpec`), never code or config defaults.
+- Files:
+  - new `fitting/mos2_core/spectral/`: `dataset.py` (`SpectralSet`, strict input errors with reason codes), `spec.py` (`AnalysisSpec`, strict keys and windows), `settings.py` (method parameters from `config.yaml`), `bands.py` (closed windows, band area above a side-window line), `preprocess.py`, `spatial.py`, `pca.py`, `stats.py`, `target.py`
+  - `config.yaml`: new `spectral` section; `fitting/mos2_raman/config/spectral.yaml`, `fitting/mos2_pl/config/spectral.yaml` (axis units); `io/config_loader.py` loads and checks it
+  - `tests/test_spectral_core.py` (synthetic); `tests/test_config_dependency.py` reads the spectral settings too
+- Behavior:
+  - Band value is the band area (counts x axis unit) above the straight line through the means of the left and right windows; column `<band>_area_counts_<unit>`.
+  - PCA loadings are oriented so their sum over the PCA channels is positive. Band heights on the loadings are computed for every component and band in one pass and expressed in loading noise units.
+  - Block statistics use complete blocks only; the partial r t-test uses n - 2 - (number of covariates) degrees of freedom.
+  - Template amplitudes and matched filters (AMF, ACE, OSP; Ledoit-Wolf or PPCA covariance) run for Raman only; PL is refused for now.
+- Verification: `pytest tests/test_spectral_core.py tests/test_config_dependency.py` passed (Ledoit-Wolf checked against scikit-learn).
+- Not done yet: output files and CLI, GUI page, moving research scripts onto the package.

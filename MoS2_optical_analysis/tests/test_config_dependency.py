@@ -18,6 +18,7 @@ from fitting.mos2_core.core.default_stages import build_default_context, build_d
 from fitting.mos2_core.core.pipeline import run_pipeline
 from fitting.mos2_core.io import config_access as cfgx
 from fitting.mos2_core.io import generate_dummy_spectra, load_pipeline_config
+from fitting.mos2_core.spectral import load_spectral_settings
 from fitting.mos2_pl.run_raw_pipeline import _pl_intensity_density_correction_enabled
 from fitting.mos2_pl.sample_data import generate_dummy_pl_spectra
 from mos2_gui.components.science_settings import fwhm_warn_limits, flagged_legacy_thresholds, strain_doping_settings
@@ -78,6 +79,7 @@ def _run_every_config_consumer(config: dict, out_dir: Path) -> None:
     fwhm_warn_limits(graph_cfg)
     flagged_legacy_thresholds(graph_cfg)
     strain_doping_settings(graph_cfg)
+    load_spectral_settings(config)
 
 
 @pytest.fixture(scope="module")
@@ -114,6 +116,7 @@ def test_no_config_yaml_value_has_a_fallback_copy_in_code(access_log: dict[str, 
         "pl.fit.spike_check.span_percentiles",
         "pl.despike.threshold",
         "review.high_rmse_threshold",
+        "spectral.target.raman_highpass_width",
     ],
 )
 def test_missing_key_stops_the_run_and_names_the_key(leaf: str, tmp_path: Path) -> None:

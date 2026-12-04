@@ -393,3 +393,33 @@ raman_graph:
       rmse_threshold: 15.0
       r2_lower_bound: 0.98
       delta_max: 25.0
+
+# =============================================================================
+# 스펙트럼 PCA / target 분석 (fitting.mos2_core.spectral)
+# =============================================================================
+# 어떤 Raman·PL 스펙트럼 묶음에도 쓰는 방법 파라미터만 둡니다.
+# 분석 구간, 제외 구간, 밴드 창, 템플릿, 공변량처럼 연구마다 고르는 값은 여기에 두지 않고
+# 분석할 때마다 넣는 spec(GUI 입력 또는 run YAML)으로 받습니다. 축 단위는 Raman cm-1, PL eV.
+spectral:
+  pca:
+    n_components: 5              # 계산할 주성분 수 (스펙트럼·채널 수보다 크면 그 수로 줄임)
+  noise:
+    detrend_order: 2             # loading 잡음 추정 전 잡음 창에서 빼는 다항식 차수 (잡음 = 차분 표준편차 / √2)
+  despike:
+    spatial_width: 3             # 공간 스파이크 제거의 중앙값 창 (픽셀, 홀수). spec 의 despike: true 일 때만 씀
+    mad_multiplier: 8.0          # 주변 중앙값보다 이 배수 × robust σ 이상 높은 값을 주변 중앙값으로 바꿈
+  robust:
+    mad_scale: 1.4826            # MAD 를 정규분포 σ 로 바꾸는 계수 (despike, robust z 에 사용)
+  spatial:
+    smoothing_width: 1           # PCA 전 공간 평균 폭 기본값 (픽셀, 1 = 평활 없음). spec 에서 바꿀 수 있음
+    block_width: 3               # 블록 통계의 블록 크기 (픽셀). 완전한 블록만 씀
+  null_test:
+    shuffles: 30                 # 픽셀 셔플 null 반복 수
+    seed: 0                      # 셔플 null 난수 시드 (재현성)
+    min_shift_px: 4              # 이동 null 에서 가장자리로부터의 최소 이동 거리 (픽셀)
+    split_quantile: 0.25         # 상위·하위 분위 비교에 쓰는 분위 (0.25 = 상위 25 % vs 하위 25 %)
+  target:
+    covariance: ledoit_wolf      # matched filter 배경 공분산: ledoit_wolf / ppca
+    ppca_components: 10          # covariance: ppca 일 때 남기는 주성분 수 (나머지는 백색 잡음 바닥)
+    osp_polynomial_order: 3      # OSP 배경 모델에 넣는 축 다항식 차수 (평균 스펙트럼과 함께)
+    raman_highpass_width: 90.0   # 템플릿 진폭 전 이동 중앙값으로 빼는 배경 폭 (cm-1). PL 템플릿 진폭은 지원하지 않음

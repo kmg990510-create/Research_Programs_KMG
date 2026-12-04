@@ -12,6 +12,7 @@ _SECTION_FILES = {
     "pl": "pl.yaml",
     "baseline": "baseline.yaml",
     "review": "review.yaml",
+    "spectral": "spectral.yaml",
 }  # one file per top-level section
 
 
@@ -41,6 +42,7 @@ def _ensure_required_keys(section: str, payload: dict[str, Any], source_path: Pa
         "pl": ("models", "selection_metric"),
         "baseline": ("default_method", "default_score", "methods"),
         "review": ("confidence_threshold", "auto_approve_stub"),
+        "spectral": ("axis_units", "pca", "noise", "despike", "robust", "spatial", "null_test", "target"),
     }
     missing = [key for key in required_top_level.get(section, ()) if key not in payload]
     if missing:
@@ -256,6 +258,7 @@ def load_pipeline_config(
     - pl.yaml
     - baseline.yaml
     - review.yaml
+    - spectral.yaml
 
     Scientific values (peaks, bounds, windows, thresholds) live in one user-editable `config.yaml`
     (default: `runtime_paths.user_config_path()`); its top-level keys are section

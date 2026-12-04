@@ -1,0 +1,5 @@
+# Spectral PCA / target analysis (fitting.mos2_core.spectral). Method values live in the root config.yaml.
+# Axis unit names used in output column names (for example 1077_area_counts_cm-1).
+axis_units:
+  raman: cm-1
+  pl: eV
