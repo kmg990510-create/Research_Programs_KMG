@@ -3,6 +3,7 @@
 The set can be a map (every spectrum has integer ``map_y``/``map_x`` and the grid is complete) or any
 other collection (a series, spectra from several spots). Spatial methods require a map and say so.
 Input problems are never repaired silently: each one raises ``SpectralInputError`` with a reason code.
+The one reordering done on input: a strictly decreasing axis is reversed together with the spectra.
 """
 
 from __future__ import annotations
@@ -177,6 +178,8 @@ class SpectralSet:
         values = np.asarray([np.asarray(r["y"], dtype=float) for r in rows])
         if values.shape != (len(rows), axis.size):
             raise SpectralInputError("shape_mismatch", f"spectra of {label!r} have different lengths")
+        if axis.size > 1 and np.all(np.diff(axis) < 0):  # e.g. PL in eV converted from an increasing nm axis
+            axis, values = axis[::-1], values[:, ::-1]
         has_xy = ["map_x" in r and "map_y" in r and r["map_x"] is not None and r["map_y"] is not None for r in rows]
         grid = None
         if all(has_xy):

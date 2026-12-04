@@ -1,0 +1,88 @@
+# Protocol: 스펙트럼 PCA / target 분석
+
+코드: `fitting/mos2_core/spectral/` · 설정: `config.yaml`의 `spectral` 섹션 · 테스트: `tests/test_spectral_core.py`, `tests/test_spectral_export.py`
+
+## 1. 무엇에 답하는가
+
+같은 축 위의 Raman 또는 PL 스펙트럼 묶음(맵이든 아니든) 안에서
+
+- 스펙트럼끼리 어떤 모양으로 달라지는가 (PCA loading, score, 설명 분산)
+- 고른 밴드가 loading에 잡음 대비 몇 σ로 실려 있는가, 그것이 공간 섞기(pixel shuffle) 대비 우연 이상인가
+- 고른 밴드·템플릿의 크기가 스펙트럼마다 어떻게 분포하고, 서로 같이 움직이는가 (공변량을 뺀 partial r)
+- 여러 시료(그룹)의 값이 기준 시료에서 얼마나 벗어나는가 (robust z)
+
+피크 이름, 물질(유기물, MoS2/WSe2 이종접합 등), 시료를 가정하지 않는다. 무엇을 볼지는 전부 spec으로 넣는다.
+
+## 2. 입력
+
+- 시료 하나 = 입력 하나(`label=path`). path는
+  - Raman TXT 스펙트럼 폴더 (`load_raman_txt_directory` 형식, 파일 이름의 점 좌표가 있으면 맵), 또는
+  - fit report JSON (`spectra[]` 행마다 `raw_x`/`raw_y`). PL은 report로만 받는다 (eV 축).
+- 입력은 엄격히 검사하고 고치지 않는다: 축이 스펙트럼마다 다름, 길이 불일치, 일부만 좌표 있음, 좌표 중복, 빈 칸 있는 격자, NaN은 모두 이유 코드(`axis_mismatch` 등)와 함께 멈춘다. 감소하는 축은 스펙트럼과 함께 뒤집어 증가 순서로 둔다.
+- 맵이 필요한 단계(despike, 공간 평활, row reference, 블록 통계, 공간 null, region)는 맵이 아닌 입력이면 `not_a_map`으로 멈춘다.
+
+## 3. spec (분석마다 넣는 값)
+
+run YAML 하나에 쓴다. 모르는 키는 오류다. 창은 모두 닫힌 구간 `[low, high]`이고 단위는 축 단위(Raman cm-1, PL eV).
+
+```yaml
+range: [low, high]                 # PCA·템플릿에 쓰는 구간 (없으면 전체 축)
+exclude: [[a, b]]                  # 빼는 구간 (강한 피크, 기판 피크 등)
+n_components: 5                    # 없으면 config 값
+despike: false                     # 맵 공간 스파이크 제거
+smoothing_width: 1                 # PCA 전 공간 평균 폭 (픽셀, 없으면 config 값)
+row_reference: [[1, 3], [28, 30]]  # 행마다 왼쪽·오른쪽 열 기준 스펙트럼을 빼기 (선택)
+bands:                             # 이름: [왼쪽 창, 오른쪽 창, 중심 창]
+  bandA: [[l0, l1], [r0, r1], [c0, c1]]
+noise_window: [n0, n1]             # loading 잡음을 재는 신호 없는 구간 (bands가 있으면 필수)
+pca_null: false                    # pixel-shuffle null (맵 + bands 필요)
+templates:                         # Lorentzian 합 (Raman만)
+  tA: {centers: [..], fwhms: [..], weights: [..]}
+decoy_shifts: [-120]               # 템플릿을 옮긴 대조 템플릿
+detectors: [AMF, ACE, OSP]         # matched filter (Raman만)
+covariates: ["log:column"]         # 빼는 공변량: 밴드/템플릿 이름 또는 report 열, log: 접두
+normalize_by: column               # 밴드 면적을 나눌 값 (선택)
+sets: {setA: [bandA, bandB]}       # 여러 값의 평균
+pairs: [[bandA, tA]]               # partial r을 볼 쌍
+regions: {left: {rows: [1, 10], columns: [[1, 5]]}}  # 영역 평균 스펙트럼 (1-based)
+reference_group: A                 # 그룹 비교의 기준 label
+guides: [x]                        # 그림에 그을 세로 기준선
+```
+
+## 4. 실행
+
+- CLI:
+  `python -m fitting.mos2_core.spectral.cli --spec run.yaml --input A=<path> --input B=<path> --output-dir data/results/spectral/<run_name>`
+  (`--no-pca`, `--no-target`, `--no-figures`, `--modality`)
+- GUI: `Spectral Analysis` 페이지.
+- 시료마다 PCA를 따로 한다. 시료를 합친 PCA는 하지 않는다.
+
+## 5. 방법 정의
+
+- 밴드 값 = 밴드 면적: 왼쪽·오른쪽 창의 (평균 x, 평균 y) 두 점을 잇는 직선 위로, 중심 창에서 사다리꼴 적분 (counts × 축 단위). 열 이름 `<band>_area_counts_<unit>`.
+- PCA: 평균을 뺀 행렬의 SVD. 각 loading은 계산 구간 합이 양수가 되도록 부호를 정한다 (score도 같이 뒤집음).
+- loading 밴드 높이: 중심 창 평균 − 옆 창에 맞춘 직선. 잡음: `noise_window`에서 `noise.detrend_order`차 다항식을 뺀 뒤 차분 표준편차/√2. 모든 성분·밴드를 한 번에 계산한다.
+- pixel-shuffle null: 픽셀 위치를 섞고 같은 평활·PCA를 반복해 밴드별 최대 |σ| 분포와 비교. 평활이 없으면 섞어도 PCA가 같으므로 경고한다.
+- 블록 통계: `spatial.block_width` 크기의 완전한 블록만 평균, 공변량을 회귀로 뺀 잔차의 r, t 검정 자유도 n − 2 − (공변량 수).
+- 템플릿 진폭 (Raman만): 스펙트럼과 템플릿에서 폭 `target.raman_highpass_width`의 이동 중앙값을 뺀 뒤 최소제곱 진폭. 이동 중앙값은 비선형이라 기울어진 배경 위에서는 진폭이 정확히 비례하지 않는다. 대조 템플릿은 이 창 밖으로 옮긴다.
+- matched filter (Raman만): AMF, ACE(부호 있는 cosine), OSP. 배경 공분산은 Ledoit-Wolf(수축 계수를 메타데이터에 기록) 또는 PPCA. 강한 신호가 공분산에 들어 있으면 AMF/ACE는 그 신호를 배경으로 본다.
+- 그룹 비교: 기준 그룹의 중앙값과 MAD×`robust.mad_scale`로 본 중앙값 차이(z), 기준 95% 분위 초과 비율.
+
+## 6. 쓰는 config.yaml 키
+
+`spectral.axis_units`, `pca.n_components`, `noise.detrend_order`, `despike.spatial_width`, `despike.mad_multiplier`, `robust.mad_scale`, `spatial.smoothing_width`, `spatial.block_width`, `null_test.shuffles`, `null_test.seed`, `null_test.min_shift_px`, `null_test.split_quantile`, `target.covariance`, `target.ppca_components`, `target.osp_polynomial_order`, `target.raman_highpass_width`. 빠지거나 범위를 벗어난 키는 이름을 대며 멈춘다.
+
+## 7. 사람이 검토·결정하는 지점
+
+- 계산 구간, 제외 구간, 밴드 창, 잡음 창: 평균 스펙트럼과 loading 그림 위에서 창이 맞는 곳에 있는지 본다.
+- 공변량: 무엇을 빼는지에 따라 partial r이 달라진다. 메타데이터에 그대로 남는다.
+- 유의성 판단은 p 값 하나가 아니라 null(shuffle, decoy)과 같이 본다.
+
+## 8. 출력
+
+한 run = 새 폴더 하나 (이미 파일이 있으면 멈춤, 덮어쓰지 않음). 파일 목록은 `fitting/mos2_core/spectral/export.py` 머리말과 `AGENTS.md` Output Contracts에 있다. `run_metadata.json`에 실행 시점 git commit(+ 커밋 안 된 변경 여부), spec 전체, 설정 전체, 입력 파일 SHA-256, 경고를 남긴다.
+
+## 9. 결과 확인
+
+- 합성 테스트: 알려진 약한 밴드가 loading σ와 템플릿 진폭에서 잡히고 빈 창에서는 안 잡히는지, Ledoit-Wolf가 scikit-learn과 같은지, 블록 수·자유도가 맞는지 (`pytest tests/test_spectral_core.py tests/test_spectral_export.py`).
+- 실제 데이터: 대조 템플릿(decoy)과 빈 밴드가 null 수준인지, shuffle null 꼬리 값을 함께 본다.

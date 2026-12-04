@@ -1670,3 +1670,15 @@ Older entries mention paths that no longer exist (`legacy/`, `mos2_spectra_pipel
   - Template amplitudes and matched filters (AMF, ACE, OSP; Ledoit-Wolf or PPCA covariance) run for Raman only; PL is refused for now.
 - Verification: `pytest tests/test_spectral_core.py tests/test_config_dependency.py` passed (Ledoit-Wolf checked against scikit-learn).
 - Not done yet: output files and CLI, GUI page, moving research scripts onto the package.
+
+## Spectral run output, figures and CLI (2026-12-04)
+
+- Scope: output step of the spectral package. Analysis stays in memory (`run.run_analysis`, one PCA per input set); `export.write_run` writes a new folder in a separate step.
+- Files:
+  - new `fitting/mos2_core/spectral/run.py` (`load_input`: Raman TXT folder or fit report JSON; `SpectralRun`; group comparison), `export.py` (CSV + `run_metadata.json` with git commit at run time, spec, settings, input SHA-256), `figures.py` (matplotlib with `labkit.plot_theme` names), `cli.py`
+  - `dataset.py`: a strictly decreasing axis (PL in eV) is reversed with the spectra
+  - `target.py`: Ledoit-Wolf shrinkage goes to the run notes, not to warnings
+  - new `protocols/spectral_pca_target.md` (first protocol document); `AGENTS.md` Output Contracts: `data/results/spectral/<run_name>/`
+  - new `tests/test_spectral_export.py`
+- Verification: `pytest tests/test_spectral_core.py tests/test_spectral_export.py`: 22 passed. Figures of a synthetic run checked by eye.
+- Not done yet: GUI page, moving research scripts onto the package.

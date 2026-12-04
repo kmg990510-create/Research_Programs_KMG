@@ -30,6 +30,7 @@ class TargetAnalysis:
     blocks: pd.DataFrame
     region_spectra: pd.DataFrame
     warnings: list[str] = field(default_factory=list)
+    notes: dict = field(default_factory=dict)
 
 
 def lorentzian_template(axis: np.ndarray, template: Template) -> np.ndarray:
@@ -140,6 +141,7 @@ def matched_filter_scores(
 def run_target(data: SpectralSet, spec: AnalysisSpec, settings: SpectralSettings) -> TargetAnalysis:
     unit = settings.axis_unit(data.modality)
     warnings: list[str] = []
+    notes: dict = {}
     prepared = prepare(data, spec, settings, smoothing=False)
     full = prepared.full
     table = pd.DataFrame({"spectrum_id": list(data.spectrum_ids)})
@@ -167,7 +169,7 @@ def run_target(data: SpectralSet, spec: AnalysisSpec, settings: SpectralSettings
             matrix = full[:, prepared.mask]
             if settings.covariance == "ledoit_wolf":
                 covariance, shrinkage = ledoit_wolf_covariance(matrix)
-                warnings.append(f"Ledoit-Wolf shrinkage {shrinkage:.4f}")
+                notes["ledoit_wolf_shrinkage"] = shrinkage
             else:
                 covariance = ppca_covariance(matrix, settings.ppca_components)
             for template in templates:
@@ -216,4 +218,5 @@ def run_target(data: SpectralSet, spec: AnalysisSpec, settings: SpectralSettings
         region_spectra = pd.DataFrame({f"axis_{unit}": data.axis})
         for name, region in spec.regions.items():
             region_spectra[name] = full[region_mask(data, region)].mean(axis=0)
-    return TargetAnalysis(data=data, table=table, pairs=pairs, blocks=blocks, region_spectra=region_spectra, warnings=warnings)
+    return TargetAnalysis(data=data, table=table, pairs=pairs, blocks=blocks, region_spectra=region_spectra, warnings=warnings,
+                          notes={**prepared.notes, **notes})

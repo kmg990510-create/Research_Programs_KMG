@@ -83,6 +83,7 @@ Run from workspace root (`MoS2_optical_analysis`):
 
 - Raman reports: `data/results/raman/reports/*_fit_report.json` (each row in `spectra[]` embeds `raw_x` and `raw_y` for standalone web viewing/refit without requiring original raw files on disk; `raw_x`/`raw_y` are excluded from CSV exports)
 - PL reports: `data/results/pl/reports/*_fit_report.json`
+- Spectral PCA / target runs: `data/results/spectral/<run_name>/`, one new folder per run (an existing non-empty folder is refused). Files: `run_metadata.json`, `group_comparison.csv`, `<label>/pca_*.csv`, `<label>/target_*.csv`, `<label>/region_spectra.csv`, `figures/`; layout in `fitting/mos2_core/spectral/export.py`, procedure in `protocols/spectral_pca_target.md`. This adds a contract and changes none of the existing ones, so no research topic is affected.
 - CSV pairs: `*_fit_parameters.csv`
 - Manual override records: `data/results/{raman,pl}/manual_refits/{run_id}_manual_overrides.json`
 - `fit_status` domain: `valid | attention | invalid`
