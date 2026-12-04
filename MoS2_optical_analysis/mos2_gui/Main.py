@@ -128,7 +128,7 @@ with st.container(border=True):
         ("Run Analysis", "run", "pages/1_Run_Analysis.py", "mos2_go_run"),
         ("Review Flagged", "flagged", "pages/2_Flagged_Spectra.py", "mos2_go_flagged"),
         ("All Spectra Viewer", "spectra", "pages/3_All_Spectra_Viewer.py", "mos2_go_spectra"),
-        ("Finalize & Export", "finalize", "pages/7_Finalize.py", "mos2_go_finalize"),
+        ("Finalize & Export", "finalize", "pages/8_Finalize.py", "mos2_go_finalize"),
     )
     for col, (label, stage_key, standalone_rel, btn_key) in zip(nav_cols, nav_targets):
         if col.button(label, key=btn_key, width="stretch"):

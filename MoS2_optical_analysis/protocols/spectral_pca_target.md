@@ -54,7 +54,7 @@ guides: [x]                        # 그림에 그을 세로 기준선
 - CLI:
   `python -m fitting.mos2_core.spectral.cli --spec run.yaml --input A=<path> --input B=<path> --output-dir data/results/spectral/<run_name>`
   (`--no-pca`, `--no-target`, `--no-figures`, `--modality`)
-- GUI: `Spectral Analysis` 페이지.
+- GUI: `Compare → Spectral` (`mos2_gui/pages/6_Spectral_Analysis.py`). report를 고르고 spec YAML을 쓰거나 불러온 뒤 Run, 결과를 본 다음 `Write results folder`로 `data/results/spectral/<run_name>/`에 쓴다.
 - 시료마다 PCA를 따로 한다. 시료를 합친 PCA는 하지 않는다.
 
 ## 5. 방법 정의

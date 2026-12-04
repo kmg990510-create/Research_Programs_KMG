@@ -33,6 +33,8 @@ KINDS: dict[str, tuple[str, int, int]] = {
     "sample_square": ("Absolute position and FWHM plots", 800, 720),
     "sample_heatmap": ("LO ratio map", 800, 450),
     "sample_pl": ("PL comparison", 800, 450),
+    "spectral_line": ("Spectra and loadings", 800, 450),
+    "spectral_map": ("Spectral maps", 600, 520),
 }
 
 

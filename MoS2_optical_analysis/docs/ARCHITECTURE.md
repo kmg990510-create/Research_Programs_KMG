@@ -334,7 +334,7 @@ This document describes the current workspace architecture after TASK-006~008 mi
   - `PreprocessStage` records pre-ROI raw spectrum arrays (`raw_x`, `raw_y`) in `context.state["spectrum_raw_xy"]`
   - `ReportingStage` embeds `raw_x` and `raw_y` into each `spectra[]` row of `*_fit_report.json` and adds them to `reserved_for_json_only` so `*_fit_parameters.csv` columns remain unchanged
   - `3_All_Spectra_Viewer.py` falls back to embedded `raw_x`/`raw_y` when `resolve_source_file` returns `None`, allowing a single uploaded `_fit_report.json` to render raw/fitted overlays and run in-browser manual refit without raw `.txt`/`.asc` files on disk
-- Intermediate & final override-merged exports (`fitting/mos2_core/review/manual_overrides.py`, `gui/components/report_loader.py`, `gui/Main.py`, `gui/pages/7_Finalize.py`):
+- Intermediate & final override-merged exports (`fitting/mos2_core/review/manual_overrides.py`, `gui/components/report_loader.py`, `gui/Main.py`, `gui/pages/8_Finalize.py`):
   - `build_projected_report_json_bytes` and `build_projected_csv_bytes` serialize the active report with all `{run_id}_manual_overrides.json` changes merged in
   - `choose_report_sidebar` exposes an `Export / Save Intermediate State` expander so users can download merged `_fit_report.json` / `_fit_parameters.csv` at any point and re-upload the single JSON in a later session
   - uploading a `_fit_report.json` without a companion `_manual_overrides.json` clears any stale override file for the same `run_id`

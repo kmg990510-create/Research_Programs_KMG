@@ -1682,3 +1682,14 @@ Older entries mention paths that no longer exist (`legacy/`, `mos2_spectra_pipel
   - new `tests/test_spectral_export.py`
 - Verification: `pytest tests/test_spectral_core.py tests/test_spectral_export.py`: 22 passed. Figures of a synthetic run checked by eye.
 - Not done yet: GUI page, moving research scripts onto the package.
+
+## Spectral Analysis GUI page; Compare pages renumbered (2026-12-04)
+
+- Scope: GUI for the spectral package as page 6, under `Compare` (sub-nav `Models / Spectral / Samples`).
+- Files:
+  - new `mos2_gui/pages/6_Spectral_Analysis.py` (78 lines, layout only), `mos2_gui/components/spectral_panel.py` (inputs, result panels, write step), `mos2_gui/components/spectral_figures.py` (Plotly, `labkit.plot_theme` names)
+  - renamed `6_Sample_Comparison.py` -> `7_Sample_Comparison.py`, `7_Finalize.py` -> `8_Finalize.py`; references updated in root `app.py`, `components/chrome.py`, `Main.py`, `tests/test_gui_smoke.py`, `docs/ARCHITECTURE.md`, root and program `AGENTS.md`
+  - `components/figure_sizes.py`: kinds `spectral_line`, `spectral_map`
+- Behavior: choose one or more fit reports (each gets its own PCA), write or load a spec YAML (empty spec = PCA on the whole axis with config defaults), Run in memory, then `Write results folder` writes `data/results/spectral/<run_name>/` as a separate step. Bad spec or input shows the reason code instead of a traceback.
+- Verification: `pytest tests/test_gui_smoke.py -k "spectral or render_without"`: 10 passed (new test runs the page, presses Run and writes a results folder); `tests/test_labkit_usage.py` passed.
+- Not verified: the page in a real browser.

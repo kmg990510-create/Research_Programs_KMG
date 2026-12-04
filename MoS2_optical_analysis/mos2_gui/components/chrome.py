@@ -19,8 +19,10 @@ def _viewer_target() -> object:
 
 def _compare_target() -> object:
     last = st.session_state.get(COMPARE_SUB_STORE_KEY, "Models")
+    if last == "Spectral":
+        return resolve_page("mos2", "spectral", "pages/6_Spectral_Analysis.py")
     if last == "Samples":
-        return resolve_page("mos2", "samples", "pages/6_Sample_Comparison.py")
+        return resolve_page("mos2", "samples", "pages/7_Sample_Comparison.py")
     return resolve_page("mos2", "models", "pages/5_Model_Comparison.py")
 
 
@@ -38,7 +40,7 @@ def render_mos2_chrome(
 
     if viewer_sub in {"Spectra", "Map"}:
         st.session_state[VIEWER_SUB_STORE_KEY] = viewer_sub
-    if compare_sub in {"Models", "Samples"}:
+    if compare_sub in {"Models", "Spectral", "Samples"}:
         st.session_state[COMPARE_SUB_STORE_KEY] = compare_sub
 
     stages = (
@@ -47,7 +49,7 @@ def render_mos2_chrome(
         ("Review", resolve_page("mos2", "flagged", "pages/2_Flagged_Spectra.py")),
         ("Viewer", _viewer_target()),
         ("Compare", _compare_target()),
-        ("Finalize", resolve_page("mos2", "finalize", "pages/7_Finalize.py")),
+        ("Finalize", resolve_page("mos2", "finalize", "pages/8_Finalize.py")),
     )
     render_stage_header("MoS₂ Optical Analysis", stages, active_stage, key_prefix="mos2_stage")
 
@@ -66,7 +68,8 @@ def render_mos2_chrome(
             "Compare mode",
             (
                 ("Models", resolve_page("mos2", "models", "pages/5_Model_Comparison.py")),
-                ("Samples", resolve_page("mos2", "samples", "pages/6_Sample_Comparison.py")),
+                ("Spectral", resolve_page("mos2", "spectral", "pages/6_Spectral_Analysis.py")),
+                ("Samples", resolve_page("mos2", "samples", "pages/7_Sample_Comparison.py")),
             ),
             compare_sub,
             key_prefix="mos2_compare_sub",

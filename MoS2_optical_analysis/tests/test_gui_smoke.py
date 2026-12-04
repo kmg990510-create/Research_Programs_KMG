@@ -101,8 +101,9 @@ def test_figure_settings_popover_controls_grid_format_and_size() -> None:
         "pages/3_All_Spectra_Viewer.py",
         "pages/4_Map_Viewer.py",
         "pages/5_Model_Comparison.py",
-        "pages/6_Sample_Comparison.py",
-        "pages/7_Finalize.py",
+        "pages/6_Spectral_Analysis.py",
+        "pages/7_Sample_Comparison.py",
+        "pages/8_Finalize.py",
     ],
 )
 def test_all_mos2_pages_render_without_exception(
@@ -188,10 +189,42 @@ def test_sample_comparison_raman_renders_without_exception(
     old_cwd = Path.cwd()
     try:
         os.chdir(GUI_DIR)
-        at = AppTest.from_file(str(GUI_DIR / "pages/6_Sample_Comparison.py"), default_timeout=60)
+        at = AppTest.from_file(str(GUI_DIR / "pages/7_Sample_Comparison.py"), default_timeout=60)
         at.run()
         assert not at.exception
         assert len(at.get("plotly_chart")) >= 2
+    finally:
+        os.chdir(old_cwd)
+        _clear_report_caches()
+        if saved_main is not None:
+            sys.modules["__main__"] = saved_main
+
+
+def test_spectral_page_runs_pca_and_writes_results(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    from streamlit.testing.v1 import AppTest
+
+    _run_synthetic_reports(tmp_path)
+    monkeypatch.setattr(report_loader, "project_root", lambda: tmp_path)
+    _clear_report_caches()
+
+    saved_main = sys.modules.get("__main__")
+    old_cwd = Path.cwd()
+    try:
+        os.chdir(GUI_DIR)
+        at = AppTest.from_file(str(GUI_DIR / "pages/6_Spectral_Analysis.py"), default_timeout=60)
+        at.run()
+        assert not at.exception
+        raman = [label for label in at.multiselect(key="spectral_reports").options if "raman" in label]
+        at.multiselect(key="spectral_reports").set_value(raman[:1])
+        at.button(key="spectral_run").click()
+        at.run()
+        assert not at.exception and not at.error, [e.value for e in at.error]
+        assert len(at.get("plotly_chart")) >= 3
+        at.text_input(key="spectral_run_name").set_value("smoke_spectral")
+        at.button(key="spectral_write").click()
+        at.run()
+        assert not at.exception
+        assert (tmp_path / "data" / "results" / "spectral" / "smoke_spectral" / "run_metadata.json").is_file()
     finally:
         os.chdir(old_cwd)
         _clear_report_caches()

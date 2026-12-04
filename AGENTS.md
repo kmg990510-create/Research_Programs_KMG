@@ -80,8 +80,8 @@ Research_Programs_KMG/
 | Run | 데이터 선택, 설정, 분석 실행 | `1_Run_Analysis` | 파일 불러오기, 치수·분석 설정 |
 | Review | 의심 항목 확인, 수정·제외 | `2_Flagged_Spectra` | `Devices` (목록 + 그래프 + 결정) |
 | Viewer | 개별 항목 상세 | `3_All_Spectra_Viewer`, `4_Map_Viewer` | `Devices` 안의 Detail / Gallery 보기 |
-| Compare | 그룹·시료 비교 | `5_Model_Comparison`, `6_Sample_Comparison` | 그룹 overlay, boxplot |
-| Finalize | 확정, 내보내기 | `7_Finalize` | export |
+| Compare | 그룹·시료 비교, 스펙트럼 PCA·밴드 분석 | `5_Model_Comparison`, `6_Spectral_Analysis`, `7_Sample_Comparison` | 그룹 overlay, boxplot |
+| Finalize | 확정, 내보내기 | `8_Finalize` | export |
 
 ### 화면 규칙
 
@@ -172,7 +172,7 @@ Research_Programs_KMG/
 
 고칠 때는 별도 작업으로 한다.
 
-- MoS2 페이지 파일이 크다: `6_Sample_Comparison.py` 1560줄, `1_Run_Analysis.py` 939줄, `3_All_Spectra_Viewer.py` 867줄.
+- MoS2 페이지 파일이 크다: `7_Sample_Comparison.py` 1560줄, `1_Run_Analysis.py` 939줄, `3_All_Spectra_Viewer.py` 867줄.
 - MoS2 페이지마다 `sys.path` 부트스트랩 코드가 복사되어 있다.
 - GitHub Actions 워크플로(`.github/workflows/build-mos2-optical-analysis.yml`)는 MoS2 exe 빌드만 다룬다 (루트 `requirements.txt`와 `Dockerfile`은 통합 `app.py` 기준으로 세 프로그램을 함께 포함한다).
 - 상태 열 이름이 다르다: MoS2는 `fit_status`, FET는 `status`. 값은 둘 다 `valid` / `attention` / `invalid`다.

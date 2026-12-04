@@ -149,8 +149,9 @@ _MOS2_PAGES = {
     "spectra": st.Page(str(_MOS2_GUI_DIR / "pages" / "3_All_Spectra_Viewer.py"), title="Spectra Viewer", url_path="mos2_spectra"),
     "map": st.Page(str(_MOS2_GUI_DIR / "pages" / "4_Map_Viewer.py"), title="Map Viewer", url_path="mos2_map"),
     "models": st.Page(str(_MOS2_GUI_DIR / "pages" / "5_Model_Comparison.py"), title="Model Comparison", url_path="mos2_models"),
-    "samples": st.Page(str(_MOS2_GUI_DIR / "pages" / "6_Sample_Comparison.py"), title="Sample Comparison", url_path="mos2_samples"),
-    "finalize": st.Page(str(_MOS2_GUI_DIR / "pages" / "7_Finalize.py"), title="Finalize", url_path="mos2_finalize"),
+    "spectral": st.Page(str(_MOS2_GUI_DIR / "pages" / "6_Spectral_Analysis.py"), title="Spectral Analysis", url_path="mos2_spectral"),
+    "samples": st.Page(str(_MOS2_GUI_DIR / "pages" / "7_Sample_Comparison.py"), title="Sample Comparison", url_path="mos2_samples"),
+    "finalize": st.Page(str(_MOS2_GUI_DIR / "pages" / "8_Finalize.py"), title="Finalize", url_path="mos2_finalize"),
 }
 
 _FET_PAGES = {
