@@ -1,9 +1,20 @@
 """Target analysis: band areas, Lorentzian template amplitudes, matched filters, and pair statistics.
 
-Names used in ``pairs``, ``sets``, ``covariates`` and ``normalize_by`` refer to (in this order) a band,
-a template, a ``<template>_<detector>`` score, a set, or an ``extra`` column of the input. A covariate
-written ``log:<name>`` uses the natural log of that value. Band values in pairs and sets are the
-normalized areas when ``normalize_by`` is given, otherwise the areas.
+Names used in ``pairs``, ``sets``, ``covariates``, ``adjust`` and ``normalize_by`` refer to (in this order)
+a band, a template, a ``<template>_<detector>`` score, a set, or an ``extra`` column of the input. A name
+written ``log:<name>`` uses the natural log of that value.
+
+Order of the per-spectrum values:
+1. band areas, template amplitudes, detector scores (on the row-referenced spectra when the spec has one);
+2. ``adjust``: each target is regressed on [1, by] per spectrum and the mean is kept (``adjusted_<name>``);
+3. ``normalize_by``: band values divided by that value (``<band>_area_per_<name>``);
+4. ``sets``: each member is put in robust σ units, (value − center) / scale with center = median and
+   scale = ``robust.mad_scale`` × MAD, so every member weighs the same; the set is the mean (``set_<name>``).
+   ``run_analysis`` takes center and scale from the reference group when the spec names one, so the
+   groups share one scale; otherwise each set uses its own.
+Covariates, ``adjust.by`` and ``normalize_by`` are read from the spectra before the row reference is
+subtracted (the row reference is a special correction of the weak signal), unless the spec sets
+``covariates_after_row_reference: true``.
 """
 
 from __future__ import annotations
@@ -19,7 +30,7 @@ from .dataset import SpectralInputError, SpectralSet
 from .preprocess import prepare
 from .settings import SpectralSettings
 from .spec import AnalysisSpec, SpecError, Template
-from .stats import block_partial_r
+from .stats import block_partial_r, residualize
 
 
 @dataclass(frozen=True, eq=False)
@@ -138,7 +149,38 @@ def matched_filter_scores(
     return out
 
 
-def run_target(data: SpectralSet, spec: AnalysisSpec, settings: SpectralSettings) -> TargetAnalysis:
+def _band_and_template_values(
+    data: SpectralSet, spectra: np.ndarray, spec: AnalysisSpec, settings: SpectralSettings, unit: str,
+) -> dict[str, np.ndarray]:
+    out = {}
+    if spec.bands:
+        areas = band_table(data, spec.bands, unit, spectra)
+        out.update({b.name: areas[area_column(b.name, unit)].to_numpy() for b in spec.bands})
+    if data.modality == "raman":
+        for template in spec.templates:
+            out[template.name] = template_amplitude(data.axis, spectra, template, settings.raman_highpass_width,
+                                                    spec.range, spec.exclude)
+    return out
+
+
+def set_scales(values: dict[str, np.ndarray], members: list[str], mad_scale: float) -> dict[str, tuple[float, float]]:
+    """Robust center (median) and scale (mad_scale × MAD) of each set member."""
+    out = {}
+    for name in members:
+        v = values[name][np.isfinite(values[name])]
+        center = float(np.median(v))
+        scale = mad_scale * float(np.median(np.abs(v - center)))
+        if not scale > 0:
+            raise SpectralInputError("zero_spread", f"set member {name!r} has no spread; it cannot be put in σ units")
+        out[name] = (center, scale)
+    return out
+
+
+def run_target(
+    data: SpectralSet, spec: AnalysisSpec, settings: SpectralSettings,
+    scales: dict[str, tuple[float, float]] | None = None, scale_source: str | None = None,
+) -> TargetAnalysis:
+    """``scales`` (member → center, scale) fixes the set units; by default each set uses its own."""
     unit = settings.axis_unit(data.modality)
     warnings: list[str] = []
     notes: dict = {}
@@ -179,31 +221,55 @@ def run_target(data: SpectralSet, spec: AnalysisSpec, settings: SpectralSettings
                     table[f"{template.name}_{detector}"] = score
                     values[f"{template.name}_{detector}"] = score
 
-    def lookup(name: str) -> np.ndarray:
+    covariate_values = dict(values)  # covariates use the raw values, not adjusted or normalized ones
+    if spec.row_reference is not None and not spec.covariates_after_row_reference:
+        covariate_values = {**values, **_band_and_template_values(data, prepared.unreferenced, spec, settings, unit)}
+        notes["covariates_from"] = "spectra before row reference"
+
+    def lookup(name: str, source: dict[str, np.ndarray] | None = None) -> np.ndarray:
+        source = values if source is None else source
         if name.startswith("log:"):
-            base = lookup(name[4:])
+            base = lookup(name[4:], source)
             if (base <= 0).any():
                 raise SpectralInputError("log_of_nonpositive", f"{name}: values must be positive to take the log")
             return np.log(base)
-        if name in values:
-            return values[name]
+        if name in source:
+            return source[name]
         if data.extra is not None and name in data.extra.columns:
             return data.extra_column(name)
         raise SpecError(f"spec: {name!r} is not a band, template, detector score, set or input column")
 
+    if spec.adjust:
+        by = np.column_stack([lookup(name, covariate_values) for name in spec.adjust.by])
+        for name in spec.adjust.targets:
+            if name not in values:
+                raise SpecError(f"spec.adjust.targets: {name!r} is not a band, template or detector score")
+            adjusted = residualize(values[name], by, keep_mean=True)
+            table[f"adjusted_{name}"] = adjusted
+            values[name] = adjusted
     if spec.normalize_by:
-        norm = lookup(spec.normalize_by)
+        norm = lookup(spec.normalize_by, covariate_values)
         if not np.all(np.isfinite(norm)) or (norm == 0).any():
             raise SpectralInputError("bad_normalizer", f"normalize_by {spec.normalize_by!r} has zero or missing values")
         for band in spec.bands:
             normalized = values[band.name] / norm
             table[f"{band.name}_area_per_{spec.normalize_by}"] = normalized
             values[band.name] = normalized
-    for set_name, members in spec.sets.items():
-        stacked = np.column_stack([lookup(m) for m in members])
-        table[f"set_{set_name}"] = stacked.mean(axis=1)
-        values[set_name] = table[f"set_{set_name}"].to_numpy()
-    covariates = {name: lookup(name) for name in spec.covariates}
+    if spec.sets:
+        members = list(dict.fromkeys(m for ms in spec.sets.values() for m in ms))
+        member_values = {m: lookup(m) for m in members}
+        if scales is None:
+            scales, scale_source = set_scales(member_values, members, settings.mad_scale), data.label
+        missing = [m for m in members if m not in scales]
+        if missing:
+            raise SpecError(f"spec.sets: no scale for {missing}")
+        notes["set_scales"] = {"source": scale_source, **{m: list(scales[m]) for m in members}}
+        for set_name, set_members in spec.sets.items():
+            stacked = np.column_stack([(member_values[m] - scales[m][0]) / scales[m][1] for m in set_members])
+            table[f"set_{set_name}"] = stacked.mean(axis=1)
+            values[set_name] = table[f"set_{set_name}"].to_numpy()
+    covariates = {name: lookup(name, {**covariate_values, **{k: v for k, v in values.items() if k not in covariate_values}})
+                  for name in spec.covariates}
     for name, column in covariates.items():
         table[f"covariate_{name}"] = column
     pairs = pd.DataFrame()

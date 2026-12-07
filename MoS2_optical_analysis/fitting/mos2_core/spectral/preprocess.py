@@ -28,6 +28,11 @@ class Prepared:
     matrix: np.ndarray
     smoothing_width: int
     notes: dict = field(default_factory=dict)
+    before_reference: np.ndarray | None = None  # every channel, despiked, before row reference (None: same as full)
+
+    @property
+    def unreferenced(self) -> np.ndarray:
+        return self.full if self.before_reference is None else self.before_reference
 
     @property
     def axis(self) -> np.ndarray:
@@ -58,6 +63,7 @@ def prepare(
     data: SpectralSet, spec: AnalysisSpec, settings: SpectralSettings, *, smoothing: bool = True,
 ) -> Prepared:
     values = data.values
+    before_reference = None
     notes: dict = {}
     if spec.despike or spec.row_reference is not None:
         cube = data.cube()
@@ -67,6 +73,7 @@ def prepare(
             )
             notes["despiked_values"] = int(replaced.sum())
         if spec.row_reference is not None:
+            before_reference = data.from_grid(cube)
             cube = row_reference_subtract(cube, *spec.row_reference)
             notes["row_reference_columns"] = [list(w) for w in spec.row_reference]
         values = data.from_grid(cube)
@@ -76,4 +83,5 @@ def prepare(
     if width > 1:
         matrix = data.from_grid(smooth_cube(data.to_grid(matrix), width))
     notes["channels"] = int(mask.sum())
-    return Prepared(data=data, full=values, mask=mask, matrix=matrix, smoothing_width=width, notes=notes)
+    return Prepared(data=data, full=values, mask=mask, matrix=matrix, smoothing_width=width, notes=notes,
+                    before_reference=before_reference)

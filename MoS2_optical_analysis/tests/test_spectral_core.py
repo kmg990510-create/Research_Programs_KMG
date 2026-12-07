@@ -256,3 +256,60 @@ def test_unknown_pair_name_is_an_error(settings):
     spec = AnalysisSpec.from_mapping({"bands": {"weak": [[575, 585], [615, 625], [592, 608]]}, "pairs": [["weak", "nope"]]})
     with pytest.raises(SpecError, match="nope"):
         run_target(data, spec, settings)
+
+
+# --- adjust, covariate source, normalized sets ----------------------------------------------------
+def test_adjust_removes_the_covariate_and_keeps_the_mean(settings):
+    data, host, weak = _map(seed=7)
+    spec = AnalysisSpec.from_mapping({
+        "range": [450, 750], "templates": {"t600": {"centers": [600], "fwhms": [8], "weights": [1]}},
+        "adjust": {"targets": ["t600"], "by": ["host"]},
+    })
+    shifted = data.replace(values=data.values + 400 * (host - 1)[:, None] * _lorentz(data.axis, 600, 8)[None, :])
+    table = run_target(shifted, spec, settings).table
+    assert abs(np.corrcoef(table["t600_amplitude"], host)[0, 1]) > 0.3
+    assert abs(np.corrcoef(table["adjusted_t600"], host)[0, 1]) < 1e-6
+    assert table["adjusted_t600"].mean() == pytest.approx(table["t600_amplitude"].mean())
+    with pytest.raises(SpecError, match="itself"):
+        AnalysisSpec.from_mapping({"adjust": {"targets": ["a"], "by": ["a"]}})
+
+
+def test_covariates_are_read_before_the_row_reference(settings):
+    data, _, _ = _map(seed=8)
+    bands = {"host": [[440, 450], [550, 560], [480, 520]], "weak": [[575, 585], [615, 625], [592, 608]]}
+    raw = run_target(data, AnalysisSpec.from_mapping({"bands": bands}), settings).table
+    base = {"bands": bands, "row_reference": [[1, 2], [11, 12]], "covariates": ["host"]}
+    default = run_target(data, AnalysisSpec.from_mapping(base), settings)
+    after = run_target(data, AnalysisSpec.from_mapping({**base, "covariates_after_row_reference": True}), settings)
+    assert np.allclose(default.table["covariate_host"], raw["host_area_counts_cm-1"])
+    assert np.allclose(after.table["covariate_host"], after.table["host_area_counts_cm-1"])
+    assert not np.allclose(default.table["host_area_counts_cm-1"], raw["host_area_counts_cm-1"])
+
+
+def test_set_members_weigh_the_same(settings):
+    data, _, _ = _map(seed=9)
+    spec = AnalysisSpec.from_mapping({
+        "bands": {"weak": [[575, 585], [615, 625], [592, 608]], "wide": [[440, 450], [550, 560], [460, 540]]},
+        "sets": {"both": ["weak", "wide"]},
+    })
+    out = run_target(data, spec, settings)
+    z = {}
+    for name in ("weak", "wide"):
+        v = out.table[f"{name}_area_counts_cm-1"].to_numpy()
+        z[name] = (v - np.median(v)) / (settings.mad_scale * np.median(np.abs(v - np.median(v))))
+    assert np.allclose(out.table["set_both"], (z["weak"] + z["wide"]) / 2)
+    assert out.notes["set_scales"]["source"] == "synthetic"
+
+
+def test_sets_use_the_reference_group_scale(settings):
+    from fitting.mos2_core.spectral import run_analysis
+
+    a, _, _ = _map(seed=10)
+    b, _, _ = _map(seed=11)
+    spec = AnalysisSpec.from_mapping({
+        "bands": {"weak": [[575, 585], [615, 625], [592, 608]]}, "sets": {"s": ["weak"]}, "reference_group": "A",
+    })
+    run = run_analysis({"B": b, "A": a}, spec, settings, pca=False)
+    assert list(run.target) == ["B", "A"]
+    assert run.target["B"].notes["set_scales"] == run.target["A"].notes["set_scales"] | {"source": "A"}
+    assert run.target["A"].table["set_s"].median() == pytest.approx(0.0)

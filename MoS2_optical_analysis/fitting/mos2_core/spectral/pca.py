@@ -138,7 +138,7 @@ def run_pca(data: SpectralSet, spec: AnalysisSpec, settings: SpectralSettings) -
                        scores=result.scores, explained=result.explained)
     prepared = Prepared(data=data, full=raw.full, mask=raw.mask,
                         matrix=data.from_grid(smooth_cube(data.to_grid(raw.matrix), width)) if width > 1 else raw.matrix,
-                        smoothing_width=width, notes=raw.notes)
+                        smoothing_width=width, notes=raw.notes, before_reference=raw.before_reference)
     warnings: list[str] = []
     if result.n_components < k:
         warnings.append(f"n_components reduced from {k} to {result.n_components} by the data size")

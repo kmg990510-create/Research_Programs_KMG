@@ -41,8 +41,10 @@ templates:                         # Lorentzian 합 (Raman만)
 decoy_shifts: [-120]               # 템플릿을 옮긴 대조 템플릿
 detectors: [AMF, ACE, OSP]         # matched filter (Raman만)
 covariates: ["log:column"]         # 빼는 공변량: 밴드/템플릿 이름 또는 report 열, log: 접두
+covariates_after_row_reference: false  # 기본: 공변량·adjust.by·normalize_by는 row reference 빼기 전 스펙트럼에서 읽음
+adjust: {targets: [tA], by: [hostBand, substrateBand]}  # 선택: 스펙트럼마다 [1, by]로 회귀해 빼고 평균은 유지
 normalize_by: column               # 밴드 면적을 나눌 값 (선택)
-sets: {setA: [bandA, bandB]}       # 여러 값의 평균
+sets: {setA: [bandA, bandB]}       # 멤버마다 robust σ 단위로 정규화한 뒤 평균
 pairs: [[bandA, tA]]               # partial r을 볼 쌍
 regions: {left: {rows: [1, 10], columns: [[1, 5]]}}  # 영역 평균 스펙트럼 (1-based)
 reference_group: A                 # 그룹 비교의 기준 label
@@ -66,6 +68,9 @@ guides: [x]                        # 그림에 그을 세로 기준선
 - 블록 통계: `spatial.block_width` 크기의 완전한 블록만 평균, 공변량을 회귀로 뺀 잔차의 r, t 검정 자유도 n − 2 − (공변량 수).
 - 템플릿 진폭 (Raman만): 스펙트럼과 템플릿에서 폭 `target.raman_highpass_width`의 이동 중앙값을 뺀 뒤 최소제곱 진폭. 이동 중앙값은 비선형이라 기울어진 배경 위에서는 진폭이 정확히 비례하지 않는다. 대조 템플릿은 이 창 밖으로 옮긴다.
 - matched filter (Raman만): AMF, ACE(부호 있는 cosine), OSP. 배경 공분산은 Ledoit-Wolf(수축 계수를 메타데이터에 기록) 또는 PPCA. 강한 신호가 공분산에 들어 있으면 AMF/ACE는 그 신호를 배경으로 본다.
+- 공변량 출처: row reference는 약한 신호의 행 방향 차이를 빼는 특수 보정이라, 공변량(`covariates`, `adjust.by`, `normalize_by`)은 기본으로 빼기 전 스펙트럼에서 읽는다. `covariates_after_row_reference: true`이면 뺀 뒤 값을 쓴다.
+- adjust (선택): `targets`의 각 값을 스펙트럼마다 [1, `by`]에 최소제곱 회귀해 잔차에 평균을 더한다 (호스트 피크·기판 세기에 따른 픽셀 단위 보정). 열 이름 `adjusted_<name>`. 이후 pairs·sets는 보정된 값을 쓴다.
+- sets: 멤버마다 (값 − 중앙값) / (`robust.mad_scale` × MAD)로 바꿔 같은 무게로 평균한다. 창이 넓은 밴드가 더 무겁게 들어가지 않는다. `reference_group`이 있으면 모든 그룹이 기준 그룹의 중앙값·MAD를 쓰고(그룹 비교가 같은 척도), 없으면 시료마다 자기 값을 쓴다. 쓴 값은 메타데이터 `target_notes.<label>.set_scales`에 남는다.
 - 그룹 비교: 기준 그룹의 중앙값과 MAD×`robust.mad_scale`로 본 중앙값 차이(z), 기준 95% 분위 초과 비율.
 
 ## 6. 쓰는 config.yaml 키

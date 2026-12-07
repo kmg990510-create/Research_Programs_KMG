@@ -61,6 +61,17 @@ class Region:
 
 
 @dataclass(frozen=True)
+class Adjust:
+    """Per-spectrum regression of ``targets`` on [1, ``by``] keeping the mean (e.g. a host-peak or substrate correction)."""
+
+    targets: tuple[str, ...]
+    by: tuple[str, ...]
+
+    def to_mapping(self) -> dict[str, list[str]]:
+        return {"targets": list(self.targets), "by": list(self.by)}
+
+
+@dataclass(frozen=True)
 class AnalysisSpec:
     """Inputs of ``run_pca`` / ``run_target``. Empty means "not used", never "use a hidden value"."""
 
@@ -77,6 +88,8 @@ class AnalysisSpec:
     decoy_shifts: tuple[float, ...] = ()
     detectors: tuple[str, ...] = ()
     covariates: tuple[str, ...] = ()
+    covariates_after_row_reference: bool = False
+    adjust: Adjust | None = None
     normalize_by: str | None = None
     pairs: tuple[tuple[str, str], ...] = ()
     sets: Mapping[str, tuple[str, ...]] = field(default_factory=dict)
@@ -105,6 +118,8 @@ class AnalysisSpec:
             "decoy_shifts": list(self.decoy_shifts),
             "detectors": list(self.detectors),
             "covariates": list(self.covariates),
+            "covariates_after_row_reference": self.covariates_after_row_reference,
+            "adjust": self.adjust.to_mapping() if self.adjust else None,
             "normalize_by": self.normalize_by,
             "pairs": [list(p) for p in self.pairs],
             "sets": {k: list(v) for k, v in self.sets.items()},
@@ -145,6 +160,9 @@ class AnalysisSpec:
             decoy_shifts=tuple(float(v) for v in (data.get("decoy_shifts") or ())),
             detectors=detectors,
             covariates=tuple(str(v) for v in (data.get("covariates") or ())),
+            covariates_after_row_reference=_flag(data.get("covariates_after_row_reference", False),
+                                                 "covariates_after_row_reference"),
+            adjust=_adjust(data["adjust"]) if data.get("adjust") is not None else None,
             normalize_by=str(data["normalize_by"]) if data.get("normalize_by") else None,
             pairs=tuple(_pair(p, i) for i, p in enumerate(data.get("pairs") or ())),
             sets={str(k): tuple(str(v) for v in members) for k, members in (_mapping(data, "sets") or {}).items()},
@@ -195,6 +213,17 @@ def _template(name: Any, value: Any) -> Template:
     if any(w <= 0 for w in fwhms):
         raise SpecError(f"spec.templates.{name}: FWHM must be positive")
     return Template(str(name), centers, fwhms, weights)
+
+
+def _adjust(value: Any) -> Adjust:
+    if not isinstance(value, Mapping) or set(value) != {"targets", "by"}:
+        raise SpecError("spec.adjust: give targets: [names] and by: [names]")
+    targets, by = (tuple(str(v) for v in (value[k] or ())) for k in ("targets", "by"))
+    if not targets or not by:
+        raise SpecError("spec.adjust: targets and by must both name at least one value")
+    if set(targets) & set(by):
+        raise SpecError("spec.adjust: a value cannot be adjusted by itself")
+    return Adjust(targets, by)
 
 
 def _region(name: Any, value: Any) -> Region:

@@ -1693,3 +1693,13 @@ Older entries mention paths that no longer exist (`legacy/`, `mos2_spectra_pipel
 - Behavior: choose one or more fit reports (each gets its own PCA), write or load a spec YAML (empty spec = PCA on the whole axis with config defaults), Run in memory, then `Write results folder` writes `data/results/spectral/<run_name>/` as a separate step. Bad spec or input shows the reason code instead of a traceback.
 - Verification: `pytest tests/test_gui_smoke.py -k "spectral or render_without"`: 10 passed (new test runs the page, presses Run and writes a results folder); `tests/test_labkit_usage.py` passed.
 - Not verified: the page in a real browser.
+
+## Spectral: optional adjust, covariates before row reference, equal-weight sets (2026-12-07)
+
+- Scope: three method decisions after checking the research topic against the shared package.
+- Files: `fitting/mos2_core/spectral/{spec,preprocess,pca,target,run}.py`, `protocols/spectral_pca_target.md`, `mos2_gui/components/spectral_panel.py` (spec template), `tests/test_spectral_core.py`
+- Behavior:
+  - `adjust: {targets, by}` (optional): each target is regressed per spectrum on [1, by] keeping the mean; column `adjusted_<name>`.
+  - Covariates, `adjust.by` and `normalize_by` are read from the spectra before the row reference is subtracted; `covariates_after_row_reference: true` uses the referenced spectra.
+  - Sets: each member is put in robust σ units (median, `robust.mad_scale` x MAD) before averaging, so wide windows do not weigh more. With `reference_group` every group uses the reference group's center and scale; the values used are in the run metadata.
+- Verification: `pytest tests/test_spectral_core.py tests/test_spectral_export.py`: 26 passed (container).

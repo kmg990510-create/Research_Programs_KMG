@@ -80,7 +80,20 @@ def run_analysis(
         raise SpectralInputError("mixed_modality", f"all sets must share one modality, got {sorted(modalities)}")
     wants_target = target and bool(spec.bands or spec.templates or spec.regions or spec.pairs)
     pca_out = {label: run_pca(data, spec, settings) for label, data in sets.items()} if pca else {}
-    target_out = {label: run_target(data, spec, settings) for label, data in sets.items()} if wants_target else {}
+    target_out: dict[str, TargetAnalysis] = {}
+    if wants_target:
+        order = list(sets)
+        scales = None
+        if spec.reference_group:
+            if spec.reference_group not in sets:
+                raise SpectralInputError("unknown_reference_group", f"reference group {spec.reference_group!r} is not an input label")
+            order.remove(spec.reference_group)
+            ref = run_target(sets[spec.reference_group], spec, settings)
+            target_out[spec.reference_group] = ref
+            scales = {k: tuple(v) for k, v in ref.notes.get("set_scales", {}).items() if k != "source"} or None
+        for label in order:
+            target_out[label] = run_target(sets[label], spec, settings, scales, spec.reference_group)
+        target_out = {label: target_out[label] for label in sets}
     comparison = pd.DataFrame()
     if spec.reference_group:
         if not target_out:

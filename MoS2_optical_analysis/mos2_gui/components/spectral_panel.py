@@ -33,6 +33,8 @@ SPEC_TEMPLATE = """\
 # templates:
 #   name: {centers: [x], fwhms: [w], weights: [1]}
 # detectors: [AMF, ACE, OSP]
+# adjust: {targets: [template], by: [band, band]}
+# sets: {name: [band, band]}
 # pairs: [[band, template]]
 # reference_group: <report label>
 """
