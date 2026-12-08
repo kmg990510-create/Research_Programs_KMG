@@ -4,6 +4,11 @@ Sign rule (one rule for every use): each loading is oriented so that its sum ove
 in the PCA is positive. Band heights are read on the loading itself: mean of the loading above a
 straight line fitted to the band's side windows, divided by the loading's point-to-point noise in the
 spec's noise window. All components and all bands are computed in one pass.
+
+With ``pca_sets: true`` the spec's ``sets`` (groups of bands) are used in the PCA too: each component is
+re-oriented so that the set whose mean loading σ has the largest magnitude is positive, and the per-spectrum
+set signal (mean over the members of score × loading height, in counts) is kept. The set signal does not
+depend on the component's sign, because flipping a component flips both the score and the loading height.
 """
 
 from __future__ import annotations
@@ -43,6 +48,8 @@ class PCAAnalysis:
     result: PCAResult
     band_sigma: pd.DataFrame
     null: pd.DataFrame | None = None
+    orientation: pd.DataFrame | None = None
+    set_signal: pd.DataFrame | None = None
     warnings: list[str] = field(default_factory=list)
 
 
@@ -118,6 +125,60 @@ def band_signal(result: PCAResult, band_sigma: pd.DataFrame, component: int, ban
     return result.scores[:, component - 1] * float(row.loading_height.iloc[0])
 
 
+def set_signal(result: PCAResult, band_sigma: pd.DataFrame, component: int, members) -> np.ndarray:
+    """Mean of ``band_signal`` over the member bands of one set (counts). Independent of the component's sign."""
+    members = list(members)
+    if not members:
+        raise SpecError("a set needs at least one member band")
+    return np.mean([band_signal(result, band_sigma, component, band) for band in members], axis=0)
+
+
+def orient_by_sets(
+    result: PCAResult, band_sigma: pd.DataFrame, sets: dict,
+) -> tuple[PCAResult, pd.DataFrame, pd.DataFrame]:
+    """Re-orient every component so that its dominant set is positive.
+
+    The dominant set of a component is the set whose mean member loading σ has the largest magnitude
+    (the first such set in ``sets`` order on a tie). If that mean is negative the loading, scores, loading
+    heights and σ of the component are all multiplied by −1. Returns the oriented result and band table and
+    a table ``component, dominant_set, dominant_mean_sigma, flipped`` (σ after orientation).
+    """
+    if not sets:
+        raise SpecError("orient_by_sets: needs at least one set")
+    sign = np.ones(result.n_components)
+    rows = []
+    for k in range(1, result.n_components + 1):
+        table = band_sigma[band_sigma.component == k].set_index("band").loading_sigma
+        means = {}
+        for name, members in sets.items():
+            missing = [m for m in members if m not in table.index]
+            if missing:
+                raise SpecError(f"sets.{name}: {missing} not in the PCA bands (with pca_sets every member must be a band)")
+            means[name] = float(np.mean([table[m] for m in members]))
+        finite = {n: v for n, v in means.items() if np.isfinite(v)}
+        if not finite:
+            rows.append({"component": k, "dominant_set": "", "dominant_mean_sigma": np.nan, "flipped": False})
+            continue
+        dominant = max(finite, key=lambda n: abs(finite[n]))
+        if finite[dominant] < 0:
+            sign[k - 1] = -1.0
+        rows.append({"component": k, "dominant_set": dominant, "dominant_mean_sigma": sign[k - 1] * finite[dominant],
+                     "flipped": bool(sign[k - 1] < 0)})
+    oriented = PCAResult(axis=result.axis, mean_spectrum=result.mean_spectrum, loadings=result.loadings * sign,
+                         scores=result.scores * sign, explained=result.explained)
+    factor = band_sigma.component.map(lambda c: sign[int(c) - 1]).to_numpy(dtype=float)
+    sigma = band_sigma.copy()
+    sigma["loading_height"] = sigma.loading_height.to_numpy(dtype=float) * factor
+    sigma["loading_sigma"] = sigma.loading_sigma.to_numpy(dtype=float) * factor
+    return oriented, sigma, pd.DataFrame(rows, columns=["component", "dominant_set", "dominant_mean_sigma", "flipped"])
+
+
+def set_signal_table(result: PCAResult, band_sigma: pd.DataFrame, sets: dict) -> pd.DataFrame:
+    """Per spectrum, ``PC<k>_<set>`` = set signal of every component and set (counts)."""
+    return pd.DataFrame({f"PC{k}_{name}": set_signal(result, band_sigma, k, members)
+                         for k in range(1, result.n_components + 1) for name, members in sets.items()})
+
+
 def _pca_on(prepared_matrix: np.ndarray, data: SpectralSet, width: int, k: int) -> PCAResult:
     matrix = prepared_matrix
     if width > 1:
@@ -145,6 +206,12 @@ def run_pca(data: SpectralSet, spec: AnalysisSpec, settings: SpectralSettings) -
     sigma = pd.DataFrame(columns=["component", "band", "loading_height", "loading_noise", "loading_sigma"])
     if spec.bands:
         sigma = band_sigma_table(axis, result, spec.bands, spec.noise_window, settings.detrend_order)
+    orientation = signal = None
+    if spec.pca_sets:
+        if not spec.bands or not spec.sets:
+            raise SpecError("spec.pca_sets: needs bands and sets")
+        result, sigma, orientation = orient_by_sets(result, sigma, spec.sets)
+        signal = set_signal_table(result, sigma, spec.sets)
     null = None
     if spec.pca_null:
         if not spec.bands:
@@ -153,7 +220,8 @@ def run_pca(data: SpectralSet, spec: AnalysisSpec, settings: SpectralSettings) -
         if width <= 1:
             warnings.append("pca_null without spatial smoothing: shuffling pixels does not change a per-pixel PCA")
         null = shuffle_null(raw.matrix, data, width, result.n_components, axis, spec, settings, sigma)
-    return PCAAnalysis(data=data, prepared=prepared, result=result, band_sigma=sigma, null=null, warnings=warnings)
+    return PCAAnalysis(data=data, prepared=prepared, result=result, band_sigma=sigma, null=null,
+                       orientation=orientation, set_signal=signal, warnings=warnings)
 
 
 def shuffle_null(

@@ -36,6 +36,7 @@ bands:                             # 이름: [왼쪽 창, 오른쪽 창, 중심 
   bandA: [[l0, l1], [r0, r1], [c0, c1]]
 noise_window: [n0, n1]             # loading 잡음을 재는 신호 없는 구간 (bands가 있으면 필수)
 pca_null: false                    # pixel-shuffle null (맵 + bands 필요)
+pca_sets: false                    # PCA에도 sets 사용: 성분 방향을 우세 세트로, 스펙트럼별 세트 신호 (bands + sets 필요)
 templates:                         # Lorentzian 합 (Raman만)
   tA: {centers: [..], fwhms: [..], weights: [..]}
 decoy_shifts: [-120]               # 템플릿을 옮긴 대조 템플릿
@@ -64,6 +65,7 @@ guides: [x]                        # 그림에 그을 세로 기준선
 - 밴드 값 = 밴드 면적: 왼쪽·오른쪽 창의 (평균 x, 평균 y) 두 점을 잇는 직선 위로, 중심 창에서 사다리꼴 적분 (counts × 축 단위). 열 이름 `<band>_area_counts_<unit>`.
 - PCA: 평균을 뺀 행렬의 SVD. 각 loading은 계산 구간 합이 양수가 되도록 부호를 정한다 (score도 같이 뒤집음).
 - loading 밴드 높이: 중심 창 평균 − 옆 창에 맞춘 직선. 잡음: `noise_window`에서 `noise.detrend_order`차 다항식을 뺀 뒤 차분 표준편차/√2. 모든 성분·밴드를 한 번에 계산한다.
+- PCA 세트 (`pca_sets: true`, 선택): `sets`의 멤버는 모두 `bands`여야 한다. 성분마다 멤버 loading σ 평균의 절댓값이 가장 큰 세트(같으면 `sets`에 먼저 쓴 것)를 우세 세트로 하고, 그 평균이 음수이면 성분 전체(loading, score, loading 높이·σ)에 −1을 곱한다. 이 run의 loading·score·σ는 이 방향을 쓴다 (`pca_orientation.csv`: component, dominant_set, dominant_mean_sigma, flipped). 세트 신호 = 멤버마다 score × loading 높이(counts, `band_signal`)의 평균 (`pca_set_signal.csv`, 열 `PC<k>_<set>`). 성분을 뒤집으면 score와 높이가 같이 뒤집히므로 세트 신호는 방향과 무관하다. 다른 값으로 나누는 정규화(예: 기판 세기)는 하지 않는다.
 - pixel-shuffle null: 픽셀 위치를 섞고 같은 평활·PCA를 반복해 밴드별 최대 |σ| 분포와 비교. 평활이 없으면 섞어도 PCA가 같으므로 경고한다.
 - 블록 통계: `spatial.block_width` 크기의 완전한 블록만 평균, 공변량을 회귀로 뺀 잔차의 r, t 검정 자유도 n − 2 − (공변량 수).
 - 템플릿 진폭 (Raman만): 스펙트럼과 템플릿에서 폭 `target.raman_highpass_width`의 이동 중앙값을 뺀 뒤 최소제곱 진폭. 이동 중앙값은 비선형이라 기울어진 배경 위에서는 진폭이 정확히 비례하지 않는다. 대조 템플릿은 이 창 밖으로 옮긴다.

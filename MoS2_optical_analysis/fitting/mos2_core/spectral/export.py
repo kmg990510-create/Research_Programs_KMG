@@ -5,11 +5,14 @@ Layout (one folder per run; an existing non-empty folder is refused, never overw
     <output_dir>/
       run_metadata.json            git commit at run time, spec, settings, inputs with SHA-256, warnings
       group_comparison.csv         robust z of every group against reference_group (when given)
-      <label>/pca_loadings.csv     axis + PC1..PCk loadings (sign: positive sum over the PCA channels)
+      <label>/pca_loadings.csv     axis + PC1..PCk loadings (sign: positive sum over the PCA channels,
+                                   or the dominant set positive with pca_sets)
       <label>/pca_scores.csv       spectrum_id, map_y, map_x, PC1..PCk scores (counts)
       <label>/pca_explained.csv    component, explained_variance_ratio
       <label>/pca_band_sigma.csv   component, band, loading_height, loading_noise, loading_sigma
       <label>/pca_null.csv         pixel-shuffle null per band (when pca_null)
+      <label>/pca_orientation.csv  component, dominant_set, dominant_mean_sigma, flipped (when pca_sets)
+      <label>/pca_set_signal.csv   spectrum_id, map_y, map_x, PC<k>_<set> set signal in counts (when pca_sets)
       <label>/target_values.csv    per-spectrum band areas, template amplitudes, detector scores, sets
       <label>/target_pairs.csv     partial r per pair; target_blocks.csv the block residuals
       <label>/region_spectra.csv   mean spectrum per region
@@ -107,6 +110,10 @@ def write_run(run: SpectralRun, output_dir: str | Path, *, with_figures: bool = 
             _csv(analysis.band_sigma, folder / "pca_band_sigma.csv")
         if analysis.null is not None:
             _csv(analysis.null, folder / "pca_null.csv")
+        if analysis.orientation is not None:
+            _csv(analysis.orientation, folder / "pca_orientation.csv")
+        if analysis.set_signal is not None:
+            _csv(_ids(analysis.data).join(analysis.set_signal), folder / "pca_set_signal.csv")
     for label, analysis in run.target.items():
         folder = out / label
         folder.mkdir(exist_ok=True)

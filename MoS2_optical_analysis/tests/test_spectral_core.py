@@ -154,6 +154,92 @@ def test_pca_null_needs_map_and_bands(settings):
     assert 0 < null.null_tail.iloc[0] <= 1
 
 
+def _two_band_map(ny=12, nx=12, seed=4):
+    """Per-pixel weak bands at 600 and 650 that move together, and an independent one at 700."""
+    rng = np.random.default_rng(seed)
+    axis = np.linspace(400.0, 800.0, 401)
+    n = ny * nx
+    shared = rng.normal(0.0, 1.0, n)
+    other = rng.normal(0.0, 1.0, n)
+    values = (100 + 0.05 * axis[None, :]
+              + 30 * shared[:, None] * (_lorentz(axis, 600, 8) + _lorentz(axis, 650, 8))[None, :]
+              + 10 * other[:, None] * _lorentz(axis, 700, 8)[None, :]
+              + rng.normal(0, 0.5, (n, axis.size)))
+    yy, xx = np.meshgrid(np.arange(1, ny + 1), np.arange(1, nx + 1), indexing="ij")
+    return SpectralSet(axis, values, [f"s{i}" for i in range(n)], "raman", "synthetic",
+                       np.column_stack([yy.ravel(), xx.ravel()]))
+
+
+_SET_SPEC = {
+    "range": [450, 780], "n_components": 3, "noise_window": [740, 780],
+    "bands": {"a": [[575, 585], [615, 625], [596, 604]], "b": [[625, 635], [665, 675], [646, 654]],
+              "c": [[680, 688], [712, 720], [696, 704]]},
+    "sets": {"ab": ["a", "b"], "c": ["c"]},
+}
+
+
+def test_set_signal_is_score_times_height_and_sign_invariant(settings):
+    from fitting.mos2_core.spectral.pca import PCAResult, band_signal, loading_heights, set_signal
+
+    analysis = run_pca(_two_band_map(), AnalysisSpec.from_mapping(_SET_SPEC), settings)
+    result, sigma = analysis.result, analysis.band_sigma
+    expected = np.mean([result.scores[:, 0] * sigma[(sigma.component == 1) & (sigma.band == b)].loading_height.iloc[0]
+                        for b in ("a", "b")], axis=0)
+    assert np.allclose(set_signal(result, sigma, 1, ["a", "b"]), expected)
+    assert np.allclose(band_signal(result, sigma, 1, "a"), result.scores[:, 0] * sigma.loading_height.iloc[0])
+    flipped = PCAResult(result.axis, result.mean_spectrum, -result.loadings, -result.scores, result.explained)
+    flipped_sigma = sigma.assign(loading_height=-sigma.loading_height, loading_sigma=-sigma.loading_sigma)
+    for k in (1, 2, 3):
+        assert np.allclose(set_signal(flipped, flipped_sigma, k, ["a", "b"]), set_signal(result, sigma, k, ["a", "b"]))
+    # units: counts. PC1 carries the shared pair, so its signal in band a is the band's own height above the
+    # side-window line in each spectrum (counts), minus the mean spectrum's height
+    data = analysis.data
+    direct = loading_heights(data.axis, data.values.T, (AnalysisSpec.from_mapping(_SET_SPEC).band("a"),))[0]
+    slope = np.polyfit(direct - direct.mean(), set_signal(result, sigma, 1, ["a"]), 1)[0]
+    assert slope == pytest.approx(1.0, abs=0.05)
+
+
+def test_pca_sets_orient_each_component_by_its_dominant_set(settings):
+    from fitting.mos2_core.spectral.pca import orient_by_sets
+
+    data = _two_band_map()
+    plain = run_pca(data, AnalysisSpec.from_mapping(_SET_SPEC), settings)
+    analysis = run_pca(data, AnalysisSpec.from_mapping({**_SET_SPEC, "pca_sets": True}), settings)
+    orientation = analysis.orientation.set_index("component")
+    sigma = analysis.band_sigma.pivot(index="component", columns="band", values="loading_sigma")
+    for k in (1, 2, 3):
+        means = {"ab": sigma.loc[k, ["a", "b"]].mean(), "c": sigma.loc[k, "c"]}
+        dominant = max(means, key=lambda n: abs(means[n]))
+        assert orientation.loc[k, "dominant_set"] == dominant and means[dominant] > 0
+        assert orientation.loc[k, "dominant_mean_sigma"] == pytest.approx(means[dominant])
+    assert orientation.loc[1, "dominant_set"] == "ab"  # the strong shared pair drives PC1
+    # flipping a component flips loading, scores, heights and σ together; explained variance does not change
+    sign = np.where(orientation.flipped.to_numpy(), -1.0, 1.0)
+    assert np.allclose(analysis.result.loadings, plain.result.loadings * sign)
+    assert np.allclose(analysis.result.scores, plain.result.scores * sign)
+    assert np.allclose(analysis.result.explained, plain.result.explained)
+    # the set signal is the same whichever way the components point
+    assert np.allclose(analysis.set_signal["PC1_ab"],
+                       np.mean([plain.result.scores[:, 0] * plain.band_sigma.query("component == 1 and band == @b").loading_height.iloc[0]
+                                for b in ("a", "b")], axis=0))
+    assert list(analysis.set_signal.columns) == [f"PC{k}_{n}" for k in (1, 2, 3) for n in ("ab", "c")]
+    # a forced flip of the input gives the same orientation
+    again, _, table = orient_by_sets(
+        replace(plain.result, loadings=-plain.result.loadings, scores=-plain.result.scores),
+        plain.band_sigma.assign(loading_height=-plain.band_sigma.loading_height, loading_sigma=-plain.band_sigma.loading_sigma),
+        AnalysisSpec.from_mapping(_SET_SPEC).sets)
+    assert np.allclose(again.loadings, analysis.result.loadings)
+    assert list(table.dominant_set) == list(orientation.dominant_set)
+
+
+def test_pca_sets_needs_band_members(settings):
+    data = _two_band_map(ny=6, nx=6)
+    with pytest.raises(SpecError, match="needs bands and sets"):
+        run_pca(data, AnalysisSpec.from_mapping({**_SET_SPEC, "sets": {}, "pca_sets": True}), settings)
+    with pytest.raises(SpecError, match="not in the PCA bands"):
+        run_pca(data, AnalysisSpec.from_mapping({**_SET_SPEC, "sets": {"x": ["a", "tmpl"]}, "pca_sets": True}), settings)
+
+
 # --- spatial / stats -----------------------------------------------------------------------------
 def test_block_means_keep_complete_blocks_only():
     grid = np.arange(7 * 7, dtype=float).reshape(7, 7)

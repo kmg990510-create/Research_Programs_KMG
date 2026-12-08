@@ -84,6 +84,7 @@ class AnalysisSpec:
     bands: tuple[Band, ...] = ()
     noise_window: Window | None = None
     pca_null: bool = False
+    pca_sets: bool = False
     templates: tuple[Template, ...] = ()
     decoy_shifts: tuple[float, ...] = ()
     detectors: tuple[str, ...] = ()
@@ -114,6 +115,7 @@ class AnalysisSpec:
             "bands": {b.name: b.to_mapping() for b in self.bands},
             "noise_window": list(self.noise_window) if self.noise_window else None,
             "pca_null": self.pca_null,
+            "pca_sets": self.pca_sets,
             "templates": {t.name: t.to_mapping() for t in self.templates},
             "decoy_shifts": list(self.decoy_shifts),
             "detectors": list(self.detectors),
@@ -156,6 +158,7 @@ class AnalysisSpec:
             bands=bands,
             noise_window=_window(data["noise_window"], "noise_window") if data.get("noise_window") is not None else None,
             pca_null=_flag(data.get("pca_null", False), "pca_null"),
+            pca_sets=_flag(data.get("pca_sets", False), "pca_sets"),
             templates=templates,
             decoy_shifts=tuple(float(v) for v in (data.get("decoy_shifts") or ())),
             detectors=detectors,

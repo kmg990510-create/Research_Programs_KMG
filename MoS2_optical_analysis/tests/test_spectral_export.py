@@ -59,6 +59,21 @@ def test_cli_writes_the_output_contract(tmp_path: Path) -> None:
         main(["--spec", str(spec), "--input", f"A={a}", "--output-dir", str(out)])
 
 
+def test_pca_sets_writes_orientation_and_set_signal(tmp_path: Path) -> None:
+    a = _report(tmp_path / "a.json", 3)
+    spec = tmp_path / "spec.yaml"
+    spec.write_text(yaml.safe_dump({"range": [450, 750], "n_components": 2, "noise_window": [650, 740],
+                                    "bands": {"weak": [[570, 580], [620, 630], [592, 608]]},
+                                    "sets": {"s": ["weak"]}, "pca_sets": True}), encoding="utf-8")
+    out = tmp_path / "run"
+    assert main(["--spec", str(spec), "--input", f"A={a}", "--output-dir", str(out), "--no-target", "--no-figures"]) == 0
+    orientation = pd.read_csv(out / "A" / "pca_orientation.csv")
+    assert list(orientation.columns) == ["component", "dominant_set", "dominant_mean_sigma", "flipped"]
+    assert (orientation.dominant_mean_sigma > 0).all()
+    signal = pd.read_csv(out / "A" / "pca_set_signal.csv")
+    assert list(signal.columns) == ["spectrum_id", "map_y", "map_x", "PC1_s", "PC2_s"] and len(signal) == 36
+
+
 def test_pl_report_axis_is_put_in_increasing_order(tmp_path: Path) -> None:
     path = _report(tmp_path / "pl.json", 3, modality="pl")
     payload = json.loads(path.read_text(encoding="utf-8"))

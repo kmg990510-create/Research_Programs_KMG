@@ -35,6 +35,7 @@ SPEC_TEMPLATE = """\
 # detectors: [AMF, ACE, OSP]
 # adjust: {targets: [template], by: [band, band]}
 # sets: {name: [band, band]}
+# pca_sets: true   # PCA: dominant set positive, per-spectrum set signal
 # pairs: [[band, template]]
 # reference_group: <report label>
 """

@@ -1703,3 +1703,13 @@ Older entries mention paths that no longer exist (`legacy/`, `mos2_spectra_pipel
   - Covariates, `adjust.by` and `normalize_by` are read from the spectra before the row reference is subtracted; `covariates_after_row_reference: true` uses the referenced spectra.
   - Sets: each member is put in robust σ units (median, `robust.mad_scale` x MAD) before averaging, so wide windows do not weigh more. With `reference_group` every group uses the reference group's center and scale; the values used are in the run metadata.
 - Verification: `pytest tests/test_spectral_core.py tests/test_spectral_export.py`: 26 passed (container).
+
+## Spectral: PCA sets — dominant-set orientation and per-spectrum set signal (2026-12-08)
+
+- Scope: promotion (user decision) of the per-pixel marker-set signal used in a research topic into the shared PCA.
+- Files: `fitting/mos2_core/spectral/{pca,spec,export}.py`, `protocols/spectral_pca_target.md` (sections 3, 5), `mos2_gui/components/spectral_panel.py` (spec template line), `tests/test_spectral_core.py`, `tests/test_spectral_export.py`
+- Behavior:
+  - `pca.set_signal(result, band_sigma, component, members)`: mean of `band_signal` (score x loading height, counts) over the member bands; independent of the component's sign.
+  - `pca.orient_by_sets(result, band_sigma, sets)`: per component, the set with the largest |mean member loading σ| (first on a tie) is made positive by flipping loading, scores, heights and σ together; returns an orientation table.
+  - spec `pca_sets: true` (default false): `run_pca` applies both with the spec's `sets` (every member must be a band) and `write_run` adds `<label>/pca_orientation.csv` and `<label>/pca_set_signal.csv` (`PC<k>_<set>`). Without the key nothing changes; the existing output files keep their names and columns.
+- Verification: `pytest tests/test_spectral_core.py tests/test_spectral_export.py tests/test_config_dependency.py tests/test_labkit_usage.py`: 48 passed, 1 skipped (sklearn), 1 failed. The failure, `test_labkit_usage.py::test_every_kind_is_used_and_has_inputs_on_its_page`, also fails at the previous commit: its regex does not see the `spectral_line`/`spectral_map` figure kinds that `spectral_panel.py` passes through `show(figs.<fn>(...), "<kind>")`. Not changed here.
