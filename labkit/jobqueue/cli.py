@@ -2,6 +2,7 @@
 
   install            register the daemon with Task Scheduler (starts at logon) and start it
   submit FILE        add a queue file's jobs (again with the same prefix = add new jobs only)
+                     and open the monitor window if none is open (--no-monitor: don't)
   top                live monitor in this console;  monitor = open it in a new window
   status             one-shot overview (--prefix P lists that queue's jobs)
   stop --prefix P    cancel waiting jobs (--now also stops running ones; --job J for one job)
@@ -73,6 +74,8 @@ def cmd_submit(args) -> int:
         return 0
     _, added = store.add_queue(con, queue, skipped)
     print(f"added {len(added)} job(s). {ensure_daemon(con)}")
+    if added and not args.no_monitor:
+        print("monitor window opened" if winsys.ensure_monitor() else "monitor window already open")
     return 0
 
 
@@ -162,6 +165,7 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--prefix")
     p.add_argument("--only", help="comma-separated job names")
     p.add_argument("--dry-run", action="store_true")
+    p.add_argument("--no-monitor", action="store_true", help="do not open the monitor window")
     sub.add_parser("top")
     sub.add_parser("monitor")
     p = sub.add_parser("status")

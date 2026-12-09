@@ -22,7 +22,7 @@ python -m labkit.jobqueue config --cores 5 # 코어 예산 (기본: 물리 코�
 
 | 명령 | 하는 일 |
 | --- | --- |
-| `submit FILE [--prefix P] [--only a,b] [--dry-run]` | 검사 후 대기열에 넣는다. 같은 prefix로 다시 넣으면 새 작업만 추가된다 (돌아가는 중에도 가능) |
+| `submit FILE [--prefix P] [--only a,b] [--dry-run] [--no-monitor]` | 검사 후 대기열에 넣고, 모니터 창이 없으면 띄운다. 같은 prefix로 다시 넣으면 새 작업만 추가된다 (돌아가는 중에도 가능) |
 | `top` | 이 창에서 실시간 모니터 (2초 갱신, DB만 읽음) |
 | `monitor` | 모니터를 새 cmd 창으로 연다. 저장소 루트의 `Run_Job_Monitor.cmd`와 같다 |
 | `status [--prefix P]` | 한 번 출력한다. `--prefix`를 주면 그 대기열의 작업별 상태도 출력한다 |

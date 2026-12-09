@@ -105,3 +105,22 @@ def open_console(title: str, args: list[str], cols: int = 150, lines: int = 50) 
                          cwd=str(paths.REPO_ROOT))
     else:
         subprocess.Popen([sys.executable, *args], cwd=str(paths.REPO_ROOT))
+
+
+def monitor_running() -> bool:
+    """True if a monitor window (python -m labkit.jobqueue top) is already open."""
+    import psutil
+    for proc in psutil.process_iter(["cmdline"]):
+        cmd = " ".join(proc.info.get("cmdline") or [])
+        if "labkit.jobqueue" in cmd and cmd.rstrip().endswith(" top"):
+            return True
+    return False
+
+
+def ensure_monitor() -> bool:
+    """Open the monitor window unless one is open. Returns True if a window was opened."""
+    if monitor_running():
+        return False
+    open_console("Lab jobs", ["-m", "labkit.jobqueue", "top"])
+    return True
+
