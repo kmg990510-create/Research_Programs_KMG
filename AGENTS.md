@@ -38,7 +38,8 @@ Research_Programs_KMG/
   - **`tests/` vs `research/` 구분:** `tests/`는 공용 프로그램 코드 자체를 합성 입력으로 검증한다. 특정 분자·공정 조건·실험 구조(`.cif`)·연구 가설 관련 코드·설정·테스트는 전부 `research/<topic>/`에 둔다.
   - 탐색 연구를 시작할 때는 `python scripts/init_research.py --program <prog> --topic <topic>`을 실행하고, [RESEARCH_GUIDE.md](RESEARCH_GUIDE.md)의 Start / Done / Cleanup Gate를 따른다.
   - `data/` 아래에는 `.gitkeep`을 두지 않고 코드가 출력 폴더를 `mkdir(parents=True, exist_ok=True)`로 자동 생성한다.
-  - git 추적 파일 이름에는 판 번호 접미(`_v2`, `_updated`, `_final`, `_review`)를 붙이지 않는다 (이전 판은 git 이력이 보관).
+  - git 추적 파일 이름에는 판 번호 접미(`_v2`, `_updated`, `_final`, `_review`)를 붙이지 않는다 (이전 판은 git 이력이 보관). git 밖에 있는 `research/` 보고서는 판 번호(`_vN`, `_vN_M`)를 쓰며 규칙은 [RESEARCH_GUIDE.md](RESEARCH_GUIDE.md) 3장에 있다.
+  - `data/`와 `research/`는 지금 이 PC에만 있다 (원격·백업 없음). 삭제·덮어쓰기·대량 이동 전에 사용자에게 확인한다.
 
 #### 새 파일 저장 위치 판단표
 
@@ -68,6 +69,16 @@ Research_Programs_KMG/
 9. **단위를 명시한다.** 변수·열 이름에 단위를 붙이고(`W_um`, `t_ox_nm`), 단위 변환은 코드에 드러나게 쓴다.
 10. **라이브러리 코드는 `print` 대신 `logging`을 쓴다.** 로그 설정은 CLI와 GUI 진입점에서만 한다.
 11. **의존성은 실제로 필요할 때만 추가한다.**
+
+### 기능 단위와 protocol
+
+프로그램은 기능의 묶음으로 보고, 기능 하나를 protocol 하나로 정리한다. 이미 있는 기능과 연구에서 승격된 방법이 같은 틀을 쓴다. protocol은 다른 사람이 같은 분석을 같은 방식으로 하기 위한 단위다.
+
+- **protocol 하나의 크기:** 혼자 실행할 수 있고 자기 출력 계약(파일, 열 이름)을 가진 단위다 (예: Raman 피팅, PL 피팅, transfer 추출부터 내보내기까지, 포즈 스크리닝, 1D 결합 곡선). 보정 여부나 추출 방법처럼 그 안에서 고르는 것은 protocol이 아니라 그 protocol의 옵션이다.
+- **protocol의 범위는 방법까지다.** 방법은 공개, 데이터는 비공개다. 다른 데이터에도 그대로 쓸 수 있는 절차만 protocol이 되고, 그 방법으로 특정 연구에서 무엇을 찾았는지는 `research/<topic>/`에 남는다.
+- **protocol 문서가 답하는 것:** 무엇에 답하는가, 입력(형식과 폴더 규칙), 실행 방법(GUI 경로와 CLI 명령), 쓰는 `config.yaml` 키, 사람이 검토·결정하는 지점, 출력 파일, 결과가 맞는지 확인하는 법.
+- **승격은 사용자가 결정한다.** 연구 코드를 공용 영역으로 먼저 옮기거나 일반화하지 않고, 후보가 보이면 알리기만 한다. 승격 전 확인 사항은 [RESEARCH_GUIDE.md](RESEARCH_GUIDE.md) 7장에 있다.
+- **기존 기능을 protocol로 정리하다 드러나는 빈칸**(내보내기 없음, 즉시 저장이 아님 등)은 그 자리에서 고치지 않고 9장 목록에 적는다. 고치는 것은 별도 작업이다.
 
 ## 3. UI 원칙
 
@@ -133,6 +144,8 @@ Research_Programs_KMG/
 - 출력 파일 이름, 열 이름, 상태 값은 각 프로그램 `AGENTS.md`의 "Output Contracts"에 적고, 바꿀 때는 코드와 문서를 같은 커밋에서 바꾼다.
 - 항목 상태는 3단계로 표시한다: `valid` / `attention` / `invalid`. 세부 원인은 별도 열이나 경고 코드로 남긴다 (FET의 `reasons`, `warnings.csv`).
 - 요약 통계에 넣을지 여부는 한 함수에서만 판단한다 (FET `counts_in_summary`, 사람의 결정까지 반영한 값은 `pipeline.results_frame`의 `included`). GUI, 저장, 통계 그림이 같은 판단을 쓴다.
+- `data/results/`의 결과는 여러 연구 주제가 함께 읽는 입력이다. 다른 설정으로 다시 분석할 때는 새 run(배치) 이름으로 쓰고 기존 결과를 덮어쓰지 않는다 ([RESEARCH_GUIDE.md](RESEARCH_GUIDE.md) 6장).
+- 출력 계약이나 폴더 배치(패키지 경로, 설정 파일 위치, 결과 폴더 모양)를 바꾸면 이미 만든 결과 파일, 배포한 exe, 그 경로를 읽는 `research/` 스크립트가 함께 영향을 받는다. 별도 작업으로 하고, 옛 배치를 읽는 호환 처리나 변환 스크립트를 같은 작업에 넣으며, 바꾸기 전에 영향을 받는 연구 주제를 사용자에게 알린다.
 
 ## 5. 실행 환경
 
@@ -185,6 +198,8 @@ Research_Programs_KMG/
 - MoS2는 결정·메모를 즉시 저장하지 않고 버튼으로 저장한다: Flagged Spectra의 `Apply Edits to Active Report`, Map Viewer의 `Apply to N point(s)`.
 - MoS2 데스크톱 편집기(`mos2_gui/desktop_editor/plot_widget.py`)는 처음 보여 주는 범위를 자체 코드와 기본값으로 정한다 (`spectrum_view.py`를 쓰지 않는다).
 - MoS2의 명령줄 진입 모듈(`run_raw_pipeline.py` 등)은 요약을 `print`로 낸다. 단계 진행 상황만 `mos2.progress` 로거를 쓴다.
+- 기능별 protocol 문서와 그 틀이 아직 없다 (예정 위치 `<Program>/protocols/`). 사람이 따라 하는 절차 문서는 MoS2 사용 매뉴얼 pptx 하나뿐이다.
+- 공개 코드가 비공개 연구 폴더의 배치를 안다: `ads_gui/pages/4_Coverage_Dimer.py`가 `research/*/mlip`을 탐색하고, `ads_core/config.py`의 `infer_project_root`가 `research/<topic>/configs/` 경로를 가정한다. 연구 폴더 모양을 바꾸면 함께 고쳐야 한다.
 - "허용된 색만 쓴다"를 확인하는 테스트는 없다.
 - `labkit`을 넣은 뒤 Docker 이미지와 exe를 다시 빌드해 확인하지 않았다.
 

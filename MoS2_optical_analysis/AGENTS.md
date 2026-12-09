@@ -90,6 +90,12 @@ Run from workspace root (`MoS2_optical_analysis`):
 - Modality separation: `pl_position/pl_fwhm/pl_area/pl_height` exist only in PL reports; Raman rows carry only `lo/e2g/a1g/zo/la` peaks, and review/refit/viewer code selects peaks by `modality`.
 - Raman `post_selection_qc.delta_outlier` defaults (in `config.yaml`): `absolute_range` 15-27, `sigma_k` 6.0, `fallback_abs` 3.0.
 
+## Shared Results and Layout Changes
+
+- Reports under `data/results/{raman,pl}/` are shared inputs: several `research/<topic>/` workspaces read the same files. To re-fit with a different model or settings, use a new `--run-id` (for example a model suffix) instead of overwriting a report. If an existing report must be replaced, find the topics that read it and tell the user first.
+- Changing the package layout (`fitting/...` import paths), config file locations, or the output contract below affects three things at once: released exe builds, existing result files under `data/results/`, and research scripts that read those paths. Do it only as a dedicated task, ship a compatibility reader or a migration script in the same change, and list the affected research topics to the user before starting.
+- Promotion of research code into `fitting/` or `mos2_gui/` is the user's decision (`../RESEARCH_GUIDE.md` section 7). Only the method is promoted; sample IDs, measured numbers, and study-specific constants stay in `research/<topic>/`.
+
 ## Editing Rules
 
 - Prefer editing shared behavior in `fitting/mos2_core`.
