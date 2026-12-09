@@ -187,3 +187,17 @@ Research_Programs_KMG/
 - MoS2의 명령줄 진입 모듈(`run_raw_pipeline.py` 등)은 요약을 `print`로 낸다. 단계 진행 상황만 `mos2.progress` 로거를 쓴다.
 - "허용된 색만 쓴다"를 확인하는 테스트는 없다.
 - `labkit`을 넣은 뒤 Docker 이미지와 exe를 다시 빌드해 확인하지 않았다.
+
+## 10. AI 에이전트 작업 방식
+
+이 저장소에서 작업하는 AI(Claude, Codex 등)가 따르는 사용자 합의다. 위 규칙과 [RESEARCH_GUIDE.md](RESEARCH_GUIDE.md)에 더해 적용한다.
+
+- **결과물은 로컬에 둔다.** 설명·보고·발표 자료는 대화 답변이나 작업 폴더의 파일(`.md`, `.pptx` 등)로 낸다. 사용자가 요청하지 않으면 외부 게시(Artifact, 웹 공유 페이지, 클라우드 문서)를 만들지 않는다. 동료에게 보낼 자료여도 같다.
+- **임시 스크립트도 저장소 안에 둔다.** 탐색용 코드는 시스템 임시 폴더가 아니라 `research/<topic>/scratch/`에 만들고, 결과가 보고서·README에 쓰이면 `scripts/`로 옮기고 `logs/`에 기록을 남긴다. git이 무시하는 `data/results/` 아래에는 코드를 두지 않는다.
+- **장시간 계산(DFT 등)은 `labkit.jobqueue`로 돌린다.** 사용자가 "실행해줘" 정도로만 말해도 대기열 파일(`research/<topic>/configs/queues/*.yaml`)을 만들고 `--dry-run`으로 확인한 뒤 `python -m labkit.jobqueue submit <파일> --prefix <run_접두어>`로 넣는다. `submit`이 모니터 창을 자동으로 띄우므로 사용자가 따로 켤 필요가 없다 (끄는 옵션 `--no-monitor`는 요청받을 때만). 임의의 `docker run`이나 별도 PowerShell 대기열로 돌리지 않는다. 코어 예산은 5코어(`python -m labkit.jobqueue config`)이고, 사용법은 [labkit/jobqueue/README.md](labkit/jobqueue/README.md).
+- **Windows 실행 환경 주의:**
+  - 데스크톱 앱(Claude 등 패키지 앱) 안에서 실행한 명령은 `%LOCALAPPDATA%`/`%APPDATA%`의 앱 전용 사본을 본다. 작업 스케줄러 프로세스와 공유할 상태는 이 폴더에 두지 않는다 (`labkit.jobqueue`는 `~/.labkit/`).
+  - 앱 세션이 끝나면 그 세션이 띄운 자식 프로세스도 함께 끝날 수 있다. 오래 도는 일은 작업 스케줄러로 띄운 프로세스나 분리 실행한 컨테이너에 맡긴다.
+  - Windows PowerShell 5.1: 네이티브 명령의 stderr가 오류 레코드로 바뀌므로(`$ErrorActionPreference='Stop'`이면 중단) 필요한 곳만 `Continue`로 감싼다. `Tee-Object`·`>`는 UTF-16, `Set-Content`는 ANSI로 쓰므로 로그와 설정은 UTF-8로 명시해 쓴다. `Get-Content -Raw`보다 `[System.IO.File]::ReadAllText(path, UTF8)`을 쓴다.
+  - Python 콘솔 출력은 cp949로 깨질 수 있으므로 CLI 진입점에서 `sys.stdout.reconfigure(encoding="utf-8")`를 쓴다.
+- **사용자가 정할 일은 멈추고 묻는다:** 공용 코드로의 승격(RESEARCH_GUIDE 7장), `data/`·`research/`의 삭제·덮어쓰기·대량 이동, 외부 게시, 커밋되지 않은 사용자 수정이 섞인 파일의 커밋. 사용자의 미커밋 수정은 자기 커밋에 섞지 않는다.
