@@ -38,7 +38,8 @@ def test_every_kind_is_used_and_has_inputs_on_its_page() -> None:
     sources = _sources()
     shown: dict[str, set[str]] = {}  # file -> kinds drawn there
     for name, text in sources.items():
-        kinds = set(re.findall(r"\bshow\(\s*\w+,\s*\"(\w+)\"", text)) | set(re.findall(r"_show_styled\(fig, \"(\w+)\"\)", text))
+        # the figure argument may be a name or a call such as figs.score_figure(analysis, 1)
+        kinds = set(re.findall(r"\bshow\(\s*(?:[^,()]|\([^()]*\))+,\s*\"(\w+)\"", text)) | set(re.findall(r"_show_styled\(fig, \"(\w+)\"\)", text))
         if "def _show_styled(fig: go.Figure, kind: str = \"sample_scatter\")" in text:
             kinds.add("sample_scatter")
         if kinds:
