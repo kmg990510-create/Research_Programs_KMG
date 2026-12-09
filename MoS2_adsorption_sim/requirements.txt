@@ -8,6 +8,10 @@ matplotlib>=3.8
 plotly>=5.24
 pytest>=8.2
 
+# Job queue monitor (labkit.jobqueue, local only)
+psutil>=5.9
+rich>=13.0
+
 # GUI & 3D structure viewer
 streamlit>=1.40
 py3Dmol>=2.1

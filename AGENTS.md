@@ -19,10 +19,11 @@ Research_Programs_KMG/
     init_research.py        새 비공개 연구 폴더 생성기
   app.py                    통합 Streamlit 진입점 (Program Hub + 3개 프로그램 전환)
   Run_Lab_GUI.cmd           통합 GUI Windows 실행 스크립트
+  Run_Job_Monitor.cmd       장시간 계산 대기열 모니터 (labkit.jobqueue, 터미널 창)
   MoS2_optical_analysis/    Raman/PL 분석
   FET_analysis/             FET 분석 (새로 작성 중, 진행 단계는 FET_analysis/AGENTS.md)
   MoS2_adsorption_sim/      MoS2 흡착 에너지 uMLIP + DFT-D3 시뮬레이션
-  labkit/                   공용 코드: Plotly 테마, 사이드바 구획 (6장 참고)
+  labkit/                   공용 코드: Plotly 테마, 사이드바 구획, 계산 작업 대기열 (6장 참고)
   legacy/                   이전 프로그램. 참고용이며 수정하지 않고 코드를 가져오지 않는다
 ```
 
@@ -145,6 +146,7 @@ Research_Programs_KMG/
 - 두 번째 프로그램에서 실제로 같은 코드가 필요해졌을 때만 `labkit/`으로 옮긴다. 미리 만들지 않는다.
 - 후보: Plotly 테마, 사이드바 구획, 클라우드 감지, 업로드/압축 해제, zip 내보내기, 휴지통, 빌드 정보, 재현성 메타데이터 작성.
 - 지금 들어 있는 것: `labkit/plot_theme.py`(논문 스타일 Plotly 모양), `labkit/sidebar.py`(번호 붙은 사이드바 구획), `labkit/figure_size.py`(그래프 크기·격자·이미지 형식 입력·`Figure settings` popover와 그리기), `labkit/chrome.py`(고정 상단 헤더, 프로그램/단계 탐색 bar, 카드 제목, 반응형 레이아웃 CSS). 세 프로그램이 모두 쓴다.
+- `labkit/jobqueue/`: 이 PC에서 오래 걸리는 계산(Docker 컨테이너, 로컬 명령)을 대기열로 돌리는 상주 관리자. 물리 코어 기준 코어·메모리 예산 안에서 여러 작업을 동시에 돌리고, 작업 순서 조건·시간 제한·재개·중지와 작업 폴더의 `_jobqueue/`(실행 명령, 입력 해시, 결과, 로그) 기록을 맡는다. 상태는 저장소 밖 `~/.labkit/jobqueue/`(SQLite)에 두고, 진행 상황은 터미널 모니터(`python -m labkit.jobqueue top`, `Run_Job_Monitor.cmd`)로 본다. 계산 방법에 대한 지식은 없고, 진행 해석기는 대기열 파일이 이름으로 가리킨다 (예: `ads_core.job_progress`). 대기열 파일과 결과는 각 `research/<topic>/`에 둔다. 사용법은 [labkit/jobqueue/README.md](labkit/jobqueue/README.md).
 - 프로그램은 저장소 루트를 `sys.path`에 넣어 `labkit`을 찾는다 (FET: 페이지 맨 위, MoS2: `mos2_gui/__init__.py`, Adsorption: 페이지 맨 위, 통합 실행: 루트 `app.py`).
 - 배포물에는 `labkit`과 루트 `.streamlit/`을 프로그램 안에 넣는다: Docker는 `COPY labkit/ $HOME/app/labkit/` 및 `COPY .streamlit/ $HOME/app/.streamlit/`, PyInstaller spec은 `pathex`와 `hiddenimports`에 추가한다.
 - 그림을 그리는 코드는 `st.plotly_chart`를 직접 부르지 않고 `labkit.figure_size.show_figure`(또는 프로그램의 얇은 래퍼)를 쓴다.

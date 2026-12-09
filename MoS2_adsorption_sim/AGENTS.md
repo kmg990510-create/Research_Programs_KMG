@@ -38,6 +38,7 @@ MoS2_adsorption_sim/
       quality.py         수렴·구조 무결성 판정 (valid / attention / invalid 및 사유 코드)
     review.py            사람이 바꾼 것 (포즈 결정, 메모, 분자·그룹 표시 이름과 순서) = review.json
     pipeline.py          배치 실행, 저장된 배치 로드, 검토를 적용한 포즈·분자 요약 표 생성
+    job_progress.py      GPAW·ASE 텍스트 로그의 진행 상황 해석 (labkit.jobqueue 모니터용, 로그 끝부분만 읽음)
     report/
       summary.py         분자·표면별 최저 에너지 포즈, 볼츠만 가중 평균, 통계 요약
       export.py          Origin용 CSV, 이완 구조(.xyz/.cif), 메타데이터 JSON 내보내기
